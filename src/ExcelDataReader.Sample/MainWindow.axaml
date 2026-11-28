@@ -10,51 +10,48 @@
         RowSpacing="18"
         Margin="24">
     <StackPanel x:Name="LoadControls" Spacing="14">
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+      <FlexPanel ColumnSpacing="10">
         <TextBox x:Name="FilePathTextBox"
+                 Flex.Grow="1"
                  IsReadOnly="True"
                  PlaceholderText="Choose an Excel or CSV file"
                  VerticalContentAlignment="Center" />
-        <Button Grid.Column="1"
-                Content="Browse..."
+        <Button Content="Browse..."
                 MinWidth="110"
+                Flex.Shrink="0"
                 Click="SelectFileClick" />
-        <Button Grid.Column="2"
-                x:Name="ProcessButton"
+        <Button x:Name="ProcessButton"
                 Content="Load data"
                 MinWidth="130"
+                Flex.Shrink="0"
                 IsEnabled="False"
                 Click="ProcessClick" />
-      </Grid>
+      </FlexPanel>
 
-      <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
+      <StackPanel Orientation="Horizontal" Spacing="16">
         <CheckBox x:Name="FirstRowNamesCheckBox"
                   Content="First row has headers"
                   IsChecked="True" />
-        <CheckBox Grid.Column="1"
-                  x:Name="FillMergedCellsCheckBox"
+        <CheckBox x:Name="FillMergedCellsCheckBox"
                   Content="Fill merged cells"
                   IsChecked="True" />
-        <CheckBox Grid.Column="2"
-                  x:Name="SinglePassModeCheckBox"
+        <CheckBox x:Name="SinglePassModeCheckBox"
                   Content="Single-pass mode" />
-      </Grid>
+      </StackPanel>
 
     </StackPanel>
 
     <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="10">
-      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+      <StackPanel Orientation="Horizontal" Spacing="12">
         <TextBlock Text="Worksheet"
                    VerticalAlignment="Center"
                    FontWeight="SemiBold" />
-        <ComboBox Grid.Column="1"
-                  x:Name="SheetComboBox"
+        <ComboBox x:Name="SheetComboBox"
                   MinWidth="260"
-                  HorizontalAlignment="Left"
                   IsEnabled="False"
                   PlaceholderText="Select a sheet"
                   SelectionChanged="SheetSelectionChanged" />
-      </Grid>
+      </StackPanel>
 
       <TableView x:Name="SheetTableView"
                  Grid.Row="1"
