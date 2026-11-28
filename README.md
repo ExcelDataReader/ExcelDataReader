@@ -24,6 +24,8 @@ If you are reporting an issue it is really useful if you can supply an example E
 
 \* See [Code page support](#code-page-support) for details.
 
+For compound files, required workbook and encryption streams must not exceed 2,147,483,647 bytes.
+
 ## Installation
 
 ExcelDataReader 2.x was distributed as a single package. Starting with version 3.0, it is distributed in two packages:

@@ -207,7 +207,7 @@ public static class ExcelReaderFactory
                 throw new ExcelReaderException(Errors.ErrorWorkbookIsNotStream);
             }
 
-            stream = new CompoundStream(document, fileStream, workbookEntry.StreamFirstSector, (int)workbookEntry.StreamSize, workbookEntry.IsEntryMiniStream, false);
+            stream = new CompoundStream(document, fileStream, workbookEntry.StreamFirstSector, workbookEntry.GetSupportedStreamSize(), workbookEntry.IsEntryMiniStream, false);
             return true;
         }
 
@@ -239,7 +239,7 @@ public static class ExcelReaderFactory
             return false;
         }
 
-        var infoBytes = document.ReadStream(fileStream, encryptionInfo.StreamFirstSector, (int)encryptionInfo.StreamSize, encryptionInfo.IsEntryMiniStream);
+        var infoBytes = document.ReadStream(fileStream, encryptionInfo.StreamFirstSector, encryptionInfo.GetSupportedStreamSize(), encryptionInfo.IsEntryMiniStream);
         var encryption = EncryptionInfo.Create(infoBytes);
 
         // The magic password used for write-protected workbooks takes precedence.
@@ -249,7 +249,7 @@ public static class ExcelReaderFactory
             throw new InvalidPasswordException(Errors.ErrorInvalidPassword);
         }
 
-        var packageStream = new CompoundStream(document, fileStream, encryptedPackage.StreamFirstSector, (int)encryptedPackage.StreamSize, encryptedPackage.IsEntryMiniStream, false);
+        var packageStream = new CompoundStream(document, fileStream, encryptedPackage.StreamFirstSector, encryptedPackage.GetSupportedStreamSize(), encryptedPackage.IsEntryMiniStream, false);
 
         stream = encryption.CreateEncryptedPackageStream(packageStream, secretKey);
         return true;

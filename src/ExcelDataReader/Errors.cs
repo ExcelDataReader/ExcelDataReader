@@ -9,6 +9,7 @@ internal static class Errors
     public const string ErrorFatRead = "Error reading stream from FAT area.";
     public const string ErrorEndOfFile = "The excel file may be corrupt or truncated. We've read past the end of the file.";
     public const string ErrorCyclicSectorChain = "Cyclic sector chain in compound document.";
+    public const string ErrorCompoundStreamTooLarge = "Compound document stream exceeds the supported size of 2147483647 bytes.";
     public const string ErrorHeaderSignature = "Invalid file signature.";
     public const string ErrorHeaderOrder = "Invalid byte order specified in header.";
     public const string ErrorBiffRecordSize = "Buffer size is less than minimum BIFF record size.";

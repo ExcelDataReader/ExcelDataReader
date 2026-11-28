@@ -1,3 +1,5 @@
+using ExcelDataReader.Exceptions;
+
 namespace ExcelDataReader.Core.CompoundFormat;
 
 /// <summary>
@@ -68,15 +70,17 @@ internal sealed class CompoundDirectoryEntry
     /// Gets or sets the size of data stream (if EntryType is STGTY_STREAM).
     /// </summary>
     /// <remarks>if EntryType is STGTY_ROOT, this can be size of MiniStream.</remarks>
-    public uint StreamSize { get; set; }
+    public ulong StreamSize { get; set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether this entry relats to a ministream.
     /// </summary>
     public bool IsEntryMiniStream { get; set; }
 
-    /// <summary>
-    /// Gets or sets the prop type. Reserved, must be 0.
-    /// </summary>
-    public uint PropType { get; set; }
+    internal int GetSupportedStreamSize()
+    {
+        if (StreamSize > int.MaxValue)
+            throw new CompoundDocumentException(Errors.ErrorCompoundStreamTooLarge);
+        return (int)StreamSize;
+    }
 }

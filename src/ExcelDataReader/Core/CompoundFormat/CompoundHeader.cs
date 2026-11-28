@@ -26,7 +26,7 @@ internal sealed class CompoundHeader
     public ushort Version { get; set; }
 
     /// <summary>
-    /// Gets or sets the dll version. Must be 0x0003.
+    /// Gets or sets the major version. Typically 0x0003 or 0x0004.
     /// </summary>
     public ushort DllVersion { get; set; }
 

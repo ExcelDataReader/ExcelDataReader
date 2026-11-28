@@ -103,7 +103,7 @@ internal sealed class CompoundDocument
 
     internal long GetSectorOffset(uint sector)
     {
-        return 512 + Header.SectorSize * sector;
+        return ((long)sector + 1) * Header.SectorSize;
     }
 
     /// <summary>
@@ -235,8 +235,11 @@ internal sealed class CompoundDocument
         result.CreationTime = ReadFileTime(BinaryPrimitives.ReadInt64LittleEndian(buffer[100..]));
         result.LastWriteTime = ReadFileTime(BinaryPrimitives.ReadInt64LittleEndian(buffer[108..]));
         result.StreamFirstSector = BinaryPrimitives.ReadUInt32LittleEndian(buffer[116..]);
-        result.StreamSize = BinaryPrimitives.ReadUInt32LittleEndian(buffer[120..]);
-        result.PropType = BinaryPrimitives.ReadUInt32LittleEndian(buffer[124..]);
+
+        // Version 3 files can contain an uninitialized high DWORD.
+        result.StreamSize = Header.DllVersion == 4
+            ? BinaryPrimitives.ReadUInt64LittleEndian(buffer[120..])
+            : BinaryPrimitives.ReadUInt32LittleEndian(buffer[120..]);
         result.IsEntryMiniStream = result.StreamSize < Header.MiniStreamCutoff;
         return result;
     }
@@ -276,8 +279,9 @@ internal sealed class CompoundDocument
         result.CreationTime = ReadFileTime(BitConverter.ToInt64(buffer, 100));
         result.LastWriteTime = ReadFileTime(BitConverter.ToInt64(buffer, 108));
         result.StreamFirstSector = BitConverter.ToUInt32(buffer, 116);
-        result.StreamSize = BitConverter.ToUInt32(buffer, 120);
-        result.PropType = BitConverter.ToUInt32(buffer, 124);
+        result.StreamSize = Header.DllVersion == 4
+            ? BitConverter.ToUInt64(buffer, 120)
+            : BitConverter.ToUInt32(buffer, 120);
         result.IsEntryMiniStream = result.StreamSize < Header.MiniStreamCutoff;
         return result;
     }
