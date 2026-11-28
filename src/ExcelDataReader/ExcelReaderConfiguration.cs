@@ -62,6 +62,7 @@ public class ExcelReaderConfiguration
     /// Gets or sets a value indicating whether to skip the initial full-scan pass used to determine FieldCount and RowCount.
     /// When true, RowCount throws InvalidOperationException and FieldCount reflects the maximum column index seen so far,
     /// growing dynamically as rows are read. Default: false (XLS, XLSX/XLSB, and SpreadsheetML only, has no effect on CSV).
+    /// XLS, XLSX and XLSB files with out-of-order rows may throw <see cref="Exceptions.SinglePassRowOrderException"/>.
     /// </summary>
     public bool SinglePassMode { get; set; }
 

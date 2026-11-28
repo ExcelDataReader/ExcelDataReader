@@ -1,6 +1,7 @@
 #nullable enable
 
 using ExcelDataReader.Core;
+using ExcelDataReader.Exceptions;
 
 namespace ExcelDataReader.Tests;
 
@@ -85,7 +86,7 @@ public class DecodedCellMaterializationTests
         for (int pass = 0; pass < 2; pass++)
         {
             Assert.That(reader.Read(), Is.True);
-            var exception = Assert.Throws<InvalidOperationException>(() =>
+            InvalidOperationException exception = Assert.Throws<SinglePassRowOrderException>(() =>
             {
                 while (reader.Read())
                 {
@@ -94,6 +95,12 @@ public class DecodedCellMaterializationTests
             Assert.That(exception!.Message, Is.EqualTo("File contains out-of-order cells. Use SinglePassMode = false to read this file."));
             reader.Reset();
         }
+
+        using var fallback = Open(fixture, false);
+        int rows = 0;
+        while (fallback.Read())
+            rows++;
+        Assert.That(rows, Is.GreaterThan(0));
     }
 
     private static IExcelDataReader Open(string fixture, bool singlePass) =>

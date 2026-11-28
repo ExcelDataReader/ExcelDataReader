@@ -901,7 +901,7 @@ public class WorksheetConsumptionTests
         Assert.That(reader.Read(), Is.True);
         Assert.That(reader.GetDouble(0), Is.EqualTo(3));
         Assert.That(
-            Assert.Throws<InvalidOperationException>(() => reader.Read())!.Message,
+            Assert.Throws<SinglePassRowOrderException>(() => reader.Read())!.Message,
             Is.EqualTo("Worksheet rows are out of order. Use SinglePassMode = false to read non-sequential rows."));
     }
 

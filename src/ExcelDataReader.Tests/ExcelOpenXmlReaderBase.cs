@@ -1,4 +1,5 @@
 using System.Data;
+using ExcelDataReader.Exceptions;
 
 namespace ExcelDataReader.Tests;
 
@@ -337,7 +338,8 @@ public abstract class ExcelOpenXmlReaderBase : ExcelWorkbookTestBase
             new(40, 0, 3, 15, false),
             new(0, 0, 4, 15, false),
         ];
-        using var reader = OpenReader(new MemoryStream(CreateOrderingWorkbook(rows)), new ExcelReaderConfiguration { SinglePassMode = true });
+        byte[] workbook = CreateOrderingWorkbook(rows);
+        using var reader = OpenReader(new MemoryStream(workbook), new ExcelReaderConfiguration { SinglePassMode = true });
         for (int pass = 0; pass < 2; pass++)
         {
             Assert.That(reader.Read(), Is.True);
@@ -347,9 +349,19 @@ public abstract class ExcelOpenXmlReaderBase : ExcelWorkbookTestBase
             for (int index = 1; index <= 40; index++)
                 Assert.That(reader.Read(), Is.True);
             Assert.That(reader.GetDouble(0), Is.EqualTo(3));
-            Assert.That(Assert.Throws<InvalidOperationException>(() => reader.Read()).Message, Does.Contain("SinglePassMode = false"));
+            InvalidOperationException exception = Assert.Throws<SinglePassRowOrderException>(() => reader.Read());
+            Assert.That(exception.Message, Does.Contain("SinglePassMode = false"));
             reader.Reset();
         }
+
+        using var fallback = OpenReader(new MemoryStream(workbook), new ExcelReaderConfiguration { SinglePassMode = false });
+        Assert.That(fallback.Read(), Is.True);
+        Assert.That(fallback.GetDouble(0), Is.EqualTo(4));
+        Assert.That(fallback.GetDouble(1), Is.EqualTo(2));
+        for (int index = 1; index <= 40; index++)
+            Assert.That(fallback.Read(), Is.True);
+        Assert.That(fallback.GetDouble(0), Is.EqualTo(3));
+        Assert.That(fallback.Read(), Is.False);
     }
 
     [Test]

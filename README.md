@@ -432,11 +432,11 @@ var value = reader.GetDateTime(i); // or (DateTime)reader.GetValue(i)
 
 Non-seekable input streams previously caused an exception. They are now fully buffered in memory before reading, so memory usage grows with the input size.
 
-### Row ordering in XLSX and XLSB files
+### Row ordering and single-pass mode
 
 By default, XLSX and XLSB readers return rows in ascending row-index order and combine repeated entries for the same row, even when separated by other rows in the file. For duplicate cells, the last value in file order wins; the last entry for a row determines its height and hidden state. Reordering can require additional memory, up to buffering the entire worksheet for severely out-of-order input.
 
-With `SinglePassMode = true`, consecutive entries for the same row are still combined, but out-of-order rows or revisits to completed rows throw `InvalidOperationException`. Use the default `SinglePassMode = false` when reading files with non-sequential rows.
+With `SinglePassMode = true`, consecutive entries for the same row are still combined, but out-of-order rows or revisits to completed rows throw `ExcelDataReader.Exceptions.SinglePassRowOrderException`. Single-pass XLS reading throws the same exception for out-of-order cells. It derives from `InvalidOperationException`. Reopen the workbook with `SinglePassMode = false` and restart processing; rows may already have been returned.
 
 ### Extensible Encryption exception type changed
 

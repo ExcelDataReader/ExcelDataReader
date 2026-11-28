@@ -335,7 +335,7 @@ internal sealed class XlsWorksheetReader : IWorksheetReader
             if (_currentRow < 0)
             {
                 if (frame.RowIndex <= _lastCompletedRow)
-                    ThrowHelper.ThrowInvalidOperation("File contains out-of-order cells. Use SinglePassMode = false to read this file.");
+                    ThrowHelper.ThrowSinglePassRowOrder("File contains out-of-order cells. Use SinglePassMode = false to read this file.");
 
                 _currentRow = frame.RowIndex;
             }

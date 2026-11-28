@@ -74,7 +74,7 @@ internal sealed class OpenXmlRowReader(IWorksheetReader reader, double defaultRo
                 else
                 {
                     if (_physicalRowIndex < _rowIndex)
-                        ThrowHelper.ThrowInvalidOperation("Worksheet rows are out of order. Use SinglePassMode = false to read non-sequential rows.");
+                        ThrowHelper.ThrowSinglePassRowOrder("Worksheet rows are out of order. Use SinglePassMode = false to read non-sequential rows.");
 
                     if (!_rowOpen && _rowIndex == 0 && _physicalRowIndex != 0)
                     {

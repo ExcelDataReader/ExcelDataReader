@@ -93,6 +93,13 @@ internal static class ThrowHelper
 
     [DoesNotReturn]
     [MethodImpl(MethodImplOptions.NoInlining)]
+    public static void ThrowSinglePassRowOrder(string message)
+    {
+        throw new SinglePassRowOrderException(message);
+    }
+
+    [DoesNotReturn]
+    [MethodImpl(MethodImplOptions.NoInlining)]
     public static void ThrowIOException(string message)
     {
         throw new IOException(message);
