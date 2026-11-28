@@ -86,9 +86,17 @@ public abstract class ExcelTestBase
         Assert.That(columns[5].ColumnName, Is.EqualTo("Another One"));
     }
 
+    [Test]
+    public void Issue240_ExceptionBeforeRead()
+    {
+        using var reader = OpenReader("10x10");
+        var exception = Assert.Throws<InvalidOperationException>(() => reader.GetString(0));
+        Assert.That(exception!.Message, Is.EqualTo("No data exists for the row/column."));
+    }
+
     [TestCase(false)]
     [TestCase(true)]
-    public void Issue240_ExceptionBeforeRead(bool singlePass)
+    public void CellAccessorsFollowReaderLifecycle(bool singlePass)
     {
         using var reader = OpenReader(OpenFixtureStream("10x10"), new ExcelReaderConfiguration { SinglePassMode = singlePass });
         AssertCellAccessorsRequireRow(reader);
