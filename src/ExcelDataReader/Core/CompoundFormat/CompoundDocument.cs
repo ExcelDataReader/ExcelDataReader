@@ -65,10 +65,17 @@ internal sealed class CompoundDocument
         return chain;
     }
 
+#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
+    internal static bool IsCompoundDocument(ReadOnlySpan<byte> probe)
+    {
+        return BitConverter.ToUInt64(probe) == 0xE11AB1A1E011CFD0;
+    }
+#else
     internal static bool IsCompoundDocument(byte[] probe)
     {
         return BitConverter.ToUInt64(probe, 0) == 0xE11AB1A1E011CFD0;
     }
+#endif
 
 #if NETSTANDARD2_1_OR_GREATER || NET5_0_OR_GREATER
     // params ReadOnlySpan<T> avoids the implicit array allocation on modern runtimes.

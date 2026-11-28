@@ -116,6 +116,60 @@ public class ExcelReaderFactoryTests
         Assert.That(error.ParamName, Is.EqualTo("fileStream"));
     }
 
+    [TestCase("auto")]
+    [TestCase("binary")]
+    [TestCase("openxml")]
+    public void FactoriesRejectShortUnrecognizedProbes(string format)
+    {
+        for (int length = 0; length < 8; length++)
+        {
+            using var stream = new ShortReadStream(new byte[length], 1);
+            Assert.Throws<Exceptions.HeaderException>(
+                () =>
+                {
+                    using var reader = format switch
+                    {
+                        "binary" => ExcelReaderFactory.CreateBinaryReader(stream),
+                        "openxml" => ExcelReaderFactory.CreateOpenXmlReader(stream),
+                        _ => ExcelReaderFactory.CreateReader(stream),
+                    };
+                },
+                $"Length {length}");
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void TruncatedBiffProbePreservesZeroPadding(bool useBinaryFactory)
+    {
+        using var stream = new ShortReadStream([0x09, 0, 0x04, 0, 0, 0, 0x10], 1);
+        Assert.Throws<EndOfStreamException>(() =>
+        {
+            using var reader = useBinaryFactory
+                ? ExcelReaderFactory.CreateBinaryReader(stream)
+                : ExcelReaderFactory.CreateReader(stream);
+        });
+    }
+
+    [TestCase("auto", "10x10.xls")]
+    [TestCase("binary", "10x10.xls")]
+    [TestCase("auto", "10x10.xlsx")]
+    [TestCase("openxml", "10x10.xlsx")]
+    public void FactoriesRecognizeProbesReadInChunks(string format, string file)
+    {
+        using var source = Configuration.GetTestWorkbook(file);
+        using var data = new MemoryStream();
+        source.CopyTo(data);
+        using var stream = new ShortReadStream(data.ToArray(), 1);
+        using var reader = format switch
+        {
+            "binary" => ExcelReaderFactory.CreateBinaryReader(stream),
+            "openxml" => ExcelReaderFactory.CreateOpenXmlReader(stream),
+            _ => ExcelReaderFactory.CreateReader(stream),
+        };
+        Assert.That(reader.Read(), Is.True);
+    }
+
     [Test]
     public void SpreadsheetXmlProbePreservesStreamFailure()
     {

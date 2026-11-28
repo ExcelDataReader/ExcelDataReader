@@ -22,6 +22,14 @@ public static class ExcelReaderFactory
     private const string DirectoryEntryEncryptedPackage = "EncryptedPackage";
     private const string DirectoryEntryEncryptionInfo = "EncryptionInfo";
 
+    private enum FileProbe
+    {
+        Unknown,
+        Compound,
+        Biff,
+        Zip,
+    }
+
     /// <summary>
     /// Creates an instance of <see cref="ExcelBinaryReader"/> or <see cref="ExcelOpenXmlReader"/>.
     /// </summary>
@@ -36,12 +44,9 @@ public static class ExcelReaderFactory
         configuration ??= new ExcelReaderConfiguration();
         fileStream = PrepareInputStream(fileStream, configuration);
 
-        var probe = new byte[8];
-        fileStream.Seek(0, SeekOrigin.Begin);
-        fileStream.ReadAtLeast(probe, 0, probe.Length, probe.Length, throwOnEndOfStream: false);
-        fileStream.Seek(0, SeekOrigin.Begin);
+        var probe = ProbeFile(fileStream);
 
-        if (CompoundDocument.IsCompoundDocument(probe))
+        if (probe == FileProbe.Compound)
         {
             // Can be BIFF5-8 or password protected OpenXml
             var document = new CompoundDocument(fileStream);
@@ -58,12 +63,12 @@ public static class ExcelReaderFactory
             throw new ExcelReaderException(Errors.ErrorStreamWorkbookNotFound);
         }
 
-        if (XlsWorkbook.IsRawBiffStream(probe))
+        if (probe == FileProbe.Biff)
         {
             return new ExcelBinaryReader(fileStream, configuration);
         }
 
-        if (probe[0] == 0x50 && probe[1] == 0x4B)
+        if (probe == FileProbe.Zip)
         {
             // zip files start with 'PK'
             return new ExcelOpenXmlReader(fileStream, configuration);
@@ -91,12 +96,9 @@ public static class ExcelReaderFactory
         configuration ??= new ExcelReaderConfiguration();
         fileStream = PrepareInputStream(fileStream, configuration);
 
-        var probe = new byte[8];
-        fileStream.Seek(0, SeekOrigin.Begin);
-        fileStream.ReadAtLeast(probe, 0, probe.Length, probe.Length, throwOnEndOfStream: false);
-        fileStream.Seek(0, SeekOrigin.Begin);
+        var probe = ProbeFile(fileStream);
 
-        if (CompoundDocument.IsCompoundDocument(probe))
+        if (probe == FileProbe.Compound)
         {
             var document = new CompoundDocument(fileStream);
             if (TryGetWorkbook(fileStream, document, out var stream))
@@ -108,7 +110,7 @@ public static class ExcelReaderFactory
                 throw new ExcelReaderException(Errors.ErrorStreamWorkbookNotFound);
             }
         }
-        else if (XlsWorkbook.IsRawBiffStream(probe))
+        else if (probe == FileProbe.Biff)
         {
             return new ExcelBinaryReader(fileStream, configuration);
         }
@@ -132,13 +134,10 @@ public static class ExcelReaderFactory
         configuration ??= new ExcelReaderConfiguration();
         fileStream = PrepareInputStream(fileStream, configuration);
 
-        var probe = new byte[8];
-        fileStream.Seek(0, SeekOrigin.Begin);
-        fileStream.ReadAtLeast(probe, 0, probe.Length, probe.Length, throwOnEndOfStream: false);
-        fileStream.Seek(0, SeekOrigin.Begin);
+        var probe = ProbeFile(fileStream);
 
         // Probe for password protected compound document or zip file
-        if (CompoundDocument.IsCompoundDocument(probe))
+        if (probe == FileProbe.Compound)
         {
             var document = new CompoundDocument(fileStream);
             if (TryGetEncryptedPackage(fileStream, document, configuration.Password, out var stream))
@@ -149,7 +148,7 @@ public static class ExcelReaderFactory
             throw new ExcelReaderException(Errors.ErrorCompoundNoOpenXml);
         }
 
-        if (probe[0] == 0x50 && probe[1] == 0x4B)
+        if (probe == FileProbe.Zip)
         {
             // Zip files start with 'PK'
             return new ExcelOpenXmlReader(fileStream, configuration);
@@ -173,6 +172,29 @@ public static class ExcelReaderFactory
         fileStream = PrepareInputStream(fileStream, configuration);
 
         return new ExcelCsvReader(fileStream, () => configuration.FallbackEncoding, configuration.AutodetectSeparators, configuration.AnalyzeInitialCsvRows, configuration.QuoteChar, configuration.TrimWhiteSpace, configuration.EscapeChar);
+    }
+
+    private static FileProbe ProbeFile(Stream stream)
+    {
+#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
+        Span<byte> probe = stackalloc byte[8];
+        probe.Clear();
+#else
+        var probe = new byte[8];
+#endif
+        stream.Seek(0, SeekOrigin.Begin);
+#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
+        stream.ReadAtLeast(probe, probe.Length, throwOnEndOfStream: false);
+#else
+        stream.ReadAtLeast(probe, 0, probe.Length, probe.Length, throwOnEndOfStream: false);
+#endif
+        stream.Seek(0, SeekOrigin.Begin);
+
+        if (CompoundDocument.IsCompoundDocument(probe))
+            return FileProbe.Compound;
+        if (XlsWorkbook.IsRawBiffStream(probe))
+            return FileProbe.Biff;
+        return probe[0] == 0x50 && probe[1] == 0x4B ? FileProbe.Zip : FileProbe.Unknown;
     }
 
     private static bool TryGetWorkbook(Stream fileStream, CompoundDocument document, [NotNullWhen(true)] out Stream? stream)

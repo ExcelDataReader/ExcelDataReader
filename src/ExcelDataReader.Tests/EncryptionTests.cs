@@ -130,6 +130,43 @@ public class EncryptionTests
         Assert.Throws<InvalidOperationException>(() => encryption.GenerateBlockKey(0, new byte[32], new byte[CryptoHelpers.MaxHashSize]));
     }
 
+    [TestCase(0L)]
+    [TestCase(2147483647L)]
+    [TestCase(2147483648L)]
+    [TestCase(4294967295L)]
+    [TestCase(4294967296L)]
+    [TestCase(long.MaxValue)]
+    public void StandardPackageReadsFullUnsignedLength(long length)
+    {
+        var encryption = GetStandardEncryption();
+        using var buffer = new MemoryStream();
+        using (var writer = new BinaryWriter(buffer, System.Text.Encoding.UTF8, leaveOpen: true))
+            writer.Write((ulong)length);
+        using var input = new ShortReadStream(buffer.ToArray());
+        using var decrypted = encryption.CreateEncryptedPackageStream(input, new byte[32]);
+        Assert.That(decrypted.Length, Is.EqualTo(length));
+        Assert.That(input.Position, Is.EqualTo(8));
+    }
+
+    [Test]
+    public void StandardPackageRejectsTruncatedLength()
+    {
+        var encryption = GetStandardEncryption();
+        for (int length = 0; length < 8; length++)
+        {
+            using var input = new ShortReadStream(new byte[length]);
+            Assert.Throws<EndOfStreamException>(() => encryption.CreateEncryptedPackageStream(input, new byte[32]), $"Length {length}");
+        }
+    }
+
+    [Test]
+    public void StandardPackageRejectsLengthBeyondStreamLimit()
+    {
+        var encryption = GetStandardEncryption();
+        using var input = new ShortReadStream([0, 0, 0, 0, 0, 0, 0, 0x80]);
+        Assert.Throws<System.Security.Cryptography.CryptographicException>(() => encryption.CreateEncryptedPackageStream(input, new byte[32]));
+    }
+
     [TestCase(0)]
     [TestCase(4)]
     [TestCase(-1)]
@@ -333,6 +370,23 @@ public class EncryptionTests
         Assert.That(input.CanRead, Is.False);
         Assert.DoesNotThrow(decrypted.Dispose);
         Assert.That(input.DisposeCount, Is.EqualTo(1));
+    }
+
+    private static StandardEncryption GetStandardEncryption()
+    {
+        using var source = Configuration.GetTestWorkbook("standard_AES256_SHA1_ECB_pwd_password.xlsx");
+        var document = new CompoundDocument(source);
+        var info = document.FindEntry("EncryptionInfo")!;
+        return (StandardEncryption)EncryptionInfo.Create(document.ReadStream(source, info.StreamFirstSector, (int)info.StreamSize, info.IsEntryMiniStream));
+    }
+
+    private sealed class ShortReadStream(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override int Read(byte[] buffer, int offset, int count) => base.Read(buffer, offset, Math.Min(count, 1));
+
+#if !NETFRAMEWORK
+        public override int Read(Span<byte> buffer) => base.Read(buffer[..Math.Min(buffer.Length, 1)]);
+#endif
     }
 
     private sealed class DisposalTrackingStream(byte[] bytes) : MemoryStream(bytes)

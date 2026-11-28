@@ -6,12 +6,27 @@ internal sealed class StandardEncryptedPackageStream : Stream
 {
     public StandardEncryptedPackageStream(Stream underlyingStream, byte[] secretKey, StandardEncryption encryption)
     {
+#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
+        Span<byte> header = stackalloc byte[8];
+        int bytesRead = underlyingStream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+#else
+        var header = new byte[8];
+        int bytesRead = underlyingStream.ReadAtLeast(header, 0, header.Length, header.Length, throwOnEndOfStream: false);
+#endif
+        if (bytesRead != header.Length)
+            throw new EndOfStreamException("Incomplete encrypted package header.");
+
+#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
+        ulong length = BitConverter.ToUInt64(header);
+#else
+        ulong length = BitConverter.ToUInt64(header, 0);
+#endif
+        if (length > long.MaxValue)
+            throw new CryptographicException("Invalid encrypted package length.");
+        DecryptedLength = (long)length;
+
         Cipher = CryptoHelpers.CreateCipher(encryption.CipherAlgorithm, encryption.KeySize, encryption.BlockSize, CipherMode.ECB);
         Decryptor = Cipher.CreateDecryptor(secretKey, encryption.SaltValue);
-
-        var header = new byte[8];
-        underlyingStream.ReadAtLeast(header, 0, 8, 8, throwOnEndOfStream: false);
-        DecryptedLength = BitConverter.ToInt32(header, 0);
 
         // Wrap CryptoStream to override the length and dispose the cipher and transform 
         // Zip readers scan backwards from the end for the central zip directory, and could fail if its too far away

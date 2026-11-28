@@ -89,17 +89,28 @@ internal sealed class XlsWorkbook : CommonWorkbook, IWorkbook<XlsWorksheet>, IXl
 
     private bool HasSharedStrings { get; set; }
     
+#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
+    public static bool IsRawBiffStream(ReadOnlySpan<byte> bytes)
+#else
     public static bool IsRawBiffStream(byte[] bytes)
+#endif
     {
         if (bytes.Length < 8)
         {
             throw new ArgumentException("Needs at least 8 bytes to probe", nameof(bytes));
         }
 
+#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
+        ushort rid = BitConverter.ToUInt16(bytes);
+        ushort size = BitConverter.ToUInt16(bytes[2..]);
+        ushort bofVersion = BitConverter.ToUInt16(bytes[4..]);
+        ushort type = BitConverter.ToUInt16(bytes[6..]);
+#else
         ushort rid = BitConverter.ToUInt16(bytes, 0);
         ushort size = BitConverter.ToUInt16(bytes, 2);
         ushort bofVersion = BitConverter.ToUInt16(bytes, 4);
         ushort type = BitConverter.ToUInt16(bytes, 6);
+#endif
 
         switch (rid)
         {
