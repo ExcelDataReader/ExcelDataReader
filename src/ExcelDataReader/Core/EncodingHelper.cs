@@ -4,6 +4,10 @@ namespace ExcelDataReader.Core;
 
 internal sealed class EncodingHelper
 {
+#if NETFRAMEWORK
+    private static readonly Encoding Latin1 = Encoding.GetEncoding(28591);
+#endif
+
     public static string DecodeLatin1(byte[] bytes, int offset, int count)
     {
 #if NET8_0_OR_GREATER
@@ -14,6 +18,8 @@ internal sealed class EncodingHelper
             for (int i = 0; i < destination.Length; i++)
                 destination[i] = (char)state.Bytes[state.Offset + i];
         });
+#elif NETFRAMEWORK
+        return Latin1.GetString(bytes, offset, count);
 #else
         var characters = new char[count];
         for (int i = 0; i < count; i++)

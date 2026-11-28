@@ -5,6 +5,20 @@ namespace ExcelDataReader.Tests;
 
 public class XlsEncodingTests
 {
+    [Test]
+    public void CompressedBiff8StringsMapEveryByteToTheSameUnicodeCodePoint()
+    {
+        byte[] bytes = new byte[258];
+        for (int i = 0; i < 256; i++)
+            bytes[i + 1] = (byte)i;
+
+        string value = EncodingHelper.DecodeLatin1(bytes, 1, 256);
+        Assert.That(value.Length, Is.EqualTo(256));
+        for (int i = 0; i < value.Length; i++)
+            Assert.That(value[i], Is.EqualTo((char)i));
+        Assert.That(EncodingHelper.DecodeLatin1(bytes, bytes.Length, 0), Is.Empty);
+    }
+
     [TestCase((ushort)1251, 1251)]
     [TestCase((ushort)932, 932)]
     [TestCase((ushort)10000, 10000)]
