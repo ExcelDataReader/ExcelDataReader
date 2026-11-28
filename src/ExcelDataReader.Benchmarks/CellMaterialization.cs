@@ -8,7 +8,7 @@ public class CellMaterialization
 {
     private Func<double, object> _materialize = null!;
 
-    [Params("Number", "Boolean", "Date", "Duration")]
+    [Params("Number", "Boolean", "Date", "Duration", "OneCondition", "TwoConditions")]
     public string Values { get; set; } = string.Empty;
 
     [GlobalSetup]
@@ -20,7 +20,13 @@ public class CellMaterialization
         var kindType = assembly.GetType("ExcelDataReader.Core.CellValueKind")!;
         var styleType = assembly.GetType("ExcelDataReader.Core.ExtendedFormat")!;
         var workbook = Activator.CreateInstance(workbookType)!;
-        int format = Values switch { "Date" => 14, "Duration" => 46, _ => 0 };
+        int format = Values switch { "Date" => 14, "Duration" => 46, "OneCondition" or "TwoConditions" => 164, _ => 0 };
+        if (Values is "OneCondition" or "TwoConditions")
+        {
+            string formatString = Values == "OneCondition" ? "[>0]yyyy;0" : "[>0]yyyy;[<-1]0;[h]:mm";
+            workbookType.GetMethod("AddNumberFormat")!.Invoke(workbook, [format, formatString]);
+        }
+
         var style = Activator.CreateInstance(styleType, [format])!;
         var number = Expression.Parameter(typeof(double), "value");
         Expression value = Values == "Boolean" ? Expression.NotEqual(number, Expression.Constant(0D)) : number;

@@ -22,19 +22,21 @@ internal readonly record struct Token(int Start, int Length)
 
     public bool IsDatePart(string source)
     {
-        return StartsWithIgnoreCase(source, "y") ||
-            StartsWithIgnoreCase(source, "m") ||
-            StartsWithIgnoreCase(source, "d") ||
-            StartsWithIgnoreCase(source, "s") ||
-            StartsWithIgnoreCase(source, "h") ||
-            (StartsWithIgnoreCase(source, "g") && !IsGeneral(source)) ||
-            EqualsIgnoreCase(source, "am/pm") ||
-            EqualsIgnoreCase(source, "a/p") ||
-            IsDurationPart(source);
+        if (Length == 0)
+            return false;
+
+        return source[Start] switch
+        {
+            'y' or 'Y' or 'm' or 'M' or 'd' or 'D' or 's' or 'S' or 'h' or 'H' => true,
+            'g' or 'G' => !IsGeneral(source),
+            'a' or 'A' => EqualsIgnoreCase(source, "am/pm") || EqualsIgnoreCase(source, "a/p"),
+            '[' => IsDurationPart(source),
+            _ => false,
+        };
     }
 
     public bool IsDurationPart(string source) =>
-        StartsWithIgnoreCase(source, "[h") || StartsWithIgnoreCase(source, "[m") || StartsWithIgnoreCase(source, "[s");
+        Length >= 2 && source[Start] == '[' && source[Start + 1] is 'h' or 'H' or 'm' or 'M' or 's' or 'S';
 
     public bool IsDigit09(string source) => Length == 1 && char.IsAsciiDigit(source[Start]);
 

@@ -24,6 +24,14 @@ public class FormatReaderTest
     [TestCase("\u017F", false)]
     [TestCase("[S]", true)]
     [TestCase("[\u017F]", false)]
+    [TestCase("", false)]
+    [TestCase("gEnErAl", false)]
+    [TestCase("gg", true)]
+    [TestCase("AM/pm", true)]
+    [TestCase("A/P", true)]
+    [TestCase("am", false)]
+    [TestCase("[Hanything]", true)]
+    [TestCase("[Red]", false)]
     public void DateTokensMatchAsciiCaseOnly(string source, bool expected)
     {
         var token = new Token(0, source.Length);
@@ -136,6 +144,29 @@ public class FormatReaderTest
         Assert.That(format.IsValid, Is.True);
         Assert.That(format.GetSection(0)?.Type, Is.EqualTo(SectionType.Date));
         Assert.That(format.GetSection(-1)?.Type, Is.EqualTo(SectionType.Number));
+    }
+
+    [TestCase("[>0]yyyy;0", 1, (int)SectionType.Date)]
+    [TestCase("[>0]yyyy;0", -1, (int)SectionType.Number)]
+    [TestCase("0;[<0]yyyy", -1, (int)SectionType.Date)]
+    [TestCase("0;[<0]yyyy", 1, (int)SectionType.Number)]
+    [TestCase("[>0]yyyy;[<-1]0;[h]:mm", 1, (int)SectionType.Date)]
+    [TestCase("[>0]yyyy;[<-1]0;[h]:mm", -2, (int)SectionType.Number)]
+    [TestCase("[>0]yyyy;[<-1]0;[h]:mm", 0, (int)SectionType.Duration)]
+    [TestCase("0;yyyy;[>0][h]:mm", 1, (int)SectionType.Number)]
+    [TestCase("0;yyyy;[>0][h]:mm", -1, (int)SectionType.Date)]
+    [TestCase("0;yyyy;[>0][h]:mm", 0, (int)SectionType.Duration)]
+    public void SectionSelectionPreservesConditions(string text, double value, int expected)
+    {
+        Assert.That(new NumberFormatString(text).GetSection(value)?.Type, Is.EqualTo((SectionType)expected));
+    }
+
+    [Test]
+    public void SectionSelectionPreservesNaNFallbacks()
+    {
+        Assert.That(new NumberFormatString("yyyy;0").GetSection(double.NaN), Is.Null);
+        Assert.That(new NumberFormatString("[>0]yyyy;0").GetSection(double.NaN)?.Type, Is.EqualTo(SectionType.Number));
+        Assert.That(new NumberFormatString("[>0]yyyy;[<0]0;[h]:mm").GetSection(double.NaN)?.Type, Is.EqualTo(SectionType.Duration));
     }
 
     [TestCase("[")]

@@ -32,6 +32,7 @@ internal readonly record struct NumberFormatCondition(ConditionOperator Operator
 public class NumberFormatString
 {
     private readonly List<NumberFormatSection> _sections = [];
+    private readonly bool _hasConditions;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="NumberFormatString"/> class.
@@ -79,6 +80,8 @@ public class NumberFormatString
         }
         while (moreSections);
 
+        _hasConditions = (_sections.Count > 0 && _sections[0].Condition != null) ||
+            (_sections.Count > 1 && _sections[1].Condition != null);
         IsValid = isValid;
         FormatString = formatString;
 
@@ -133,20 +136,20 @@ public class NumberFormatString
         if (!IsValid)
             return null;
 
-        int conditionalCount = 0;
-        int conditionalIndex = -1;
-        int conditionLimit = Math.Min(2, _sections.Count);
-        for (int i = 0; i < conditionLimit; i++)
+        if (_hasConditions)
         {
-            if (_sections[i].Condition != null)
+            int conditionalCount = 0;
+            int conditionalIndex = -1;
+            int conditionLimit = Math.Min(2, _sections.Count);
+            for (int i = 0; i < conditionLimit; i++)
             {
-                conditionalCount++;
-                conditionalIndex = i;
+                if (_sections[i].Condition != null)
+                {
+                    conditionalCount++;
+                    conditionalIndex = i;
+                }
             }
-        }
 
-        if (conditionalCount > 0)
-        {
             for (int i = 0; i < conditionLimit; i++)
             {
                 if (_sections[i].Condition is { } condition && condition.Matches(value))
