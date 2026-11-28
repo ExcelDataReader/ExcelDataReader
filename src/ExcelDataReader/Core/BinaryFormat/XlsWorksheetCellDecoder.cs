@@ -83,28 +83,24 @@ internal sealed class XlsWorksheetCellDecoder(XlsWorksheet worksheet)
         int offset;
         int characterCount;
         bool unicode;
-        bool multiByte;
         switch (frame.Id)
         {
             case BIFFRECORDTYPE.LABEL_V2:
                 offset = 11;
                 characterCount = frame.ReadStringByteAt(offset);
                 unicode = false;
-                multiByte = false;
                 break;
             case BIFFRECORDTYPE.LABEL when biffVersion is >= 2 and <= 5:
             case BIFFRECORDTYPE.RSTRING when biffVersion is >= 2 and <= 5:
                 offset = 10;
                 characterCount = frame.ReadUInt16At(offset);
                 unicode = false;
-                multiByte = false;
                 break;
             case BIFFRECORDTYPE.LABEL when biffVersion == 8:
             case BIFFRECORDTYPE.RSTRING when biffVersion == 8:
                 offset = 10;
                 characterCount = frame.ReadUInt16At(offset);
                 unicode = true;
-                multiByte = false;
                 break;
             default:
                 throw new ArgumentException("Unexpected BIFF version " + biffVersion);
@@ -115,7 +111,7 @@ internal sealed class XlsWorksheetCellDecoder(XlsWorksheet worksheet)
             if (characterCount == 0)
                 return string.Empty;
 
-            multiByte = (frame.ReadStringByteAt(offset + 2) & 1) != 0;
+            bool multiByte = (frame.ReadStringByteAt(offset + 2) & 1) != 0;
             int start = offset + 3;
             int byteCount = multiByte ? characterCount * 2 : characterCount;
             if (frame.RecordSize + 4 - start < byteCount)

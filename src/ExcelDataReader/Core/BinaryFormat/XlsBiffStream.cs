@@ -286,9 +286,7 @@ internal sealed class XlsBiffStream : IDisposable
             {
                 // Bypass everything and hook into the XorTransform instance to set the XorArrayIndex pr record.
                 // This is a hack to use the XorTransform otherwise transparently to the other encryption methods.
-                var xorTransform = CipherTransform as XorManaged.XorTransform;
-                if (xorTransform == null)
-                    throw new InvalidOperationException("XOR decryptor is not initialized.");
+                var xorTransform = CipherTransform as XorManaged.XorTransform ?? throw new InvalidOperationException("XOR decryptor is not initialized.");
                 xorTransform.XorArrayIndex = offset + recordSize - 4;
             }
 
