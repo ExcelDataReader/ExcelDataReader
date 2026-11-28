@@ -900,7 +900,9 @@ public class WorksheetConsumptionTests
         Assert.That(reader.FieldCount, Is.EqualTo(singlePass ? 0 : 1));
         Assert.That(reader.Read(), Is.True);
         Assert.That(reader.GetDouble(0), Is.EqualTo(3));
-        Assert.That(Assert.Throws<InvalidOperationException>(() => reader.Read())!.Message, Does.Contain("SinglePassMode = false"));
+        Assert.That(
+            Assert.Throws<InvalidOperationException>(() => reader.Read())!.Message,
+            Is.EqualTo("Worksheet rows are out of order. Use SinglePassMode = false to read non-sequential rows."));
     }
 
     [Test]
@@ -1040,6 +1042,39 @@ public class WorksheetConsumptionTests
         }
 
         Assert.Throws<XmlException>(() => reader.Read());
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ColumnBoundsFollowGrowingSinglePassRowsAndGaps(bool singlePass)
+    {
+        using var reader = ExcelReaderFactory.CreateReader(
+            new MemoryStream(XmlWorkbook("""<row r="1"><c r="A1"><v>1</v></c></row><row r="3"><c r="C3"><v>3</v></c></row>""")),
+            new ExcelReaderConfiguration { SinglePassMode = singlePass });
+
+        for (int pass = 0; pass < 2; pass++)
+        {
+            Assert.That(reader.Read(), Is.True);
+            Assert.That(reader.FieldCount, Is.EqualTo(singlePass ? 1 : 3));
+            Assert.That(reader.GetDouble(0), Is.EqualTo(1));
+            ExcelTestBase.AssertColumnAccessorsRejectInvalidIndex(reader);
+
+            Assert.That(reader.Read(), Is.True);
+            Assert.That(reader.FieldCount, Is.EqualTo(singlePass ? 1 : 3));
+            Assert.That(reader.IsDBNull(0), Is.True);
+            ExcelTestBase.AssertColumnAccessorsRejectInvalidIndex(reader);
+
+            Assert.That(reader.Read(), Is.True);
+            Assert.That(reader.FieldCount, Is.EqualTo(3));
+            Assert.That(reader.GetDouble(2), Is.EqualTo(3));
+            Assert.That(reader.GetColumnWidth(2), Is.EqualTo(8.43));
+            ExcelTestBase.AssertColumnAccessorsRejectInvalidIndex(reader);
+            Assert.That(reader.Read(), Is.False);
+            Assert.That(reader.FieldCount, Is.EqualTo(3));
+            Assert.That(reader.GetColumnWidth(2), Is.EqualTo(8.43));
+            ExcelTestBase.AssertCellAccessorsRequireRow(reader);
+            reader.Reset();
+        }
     }
 
     [TestCase(false)]

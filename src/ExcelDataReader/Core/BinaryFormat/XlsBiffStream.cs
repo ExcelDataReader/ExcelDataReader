@@ -190,7 +190,7 @@ internal sealed class XlsBiffStream : IDisposable
             {
                 int read = BaseStream.Read(_readAheadBuffer, _readAheadEnd, ReadAheadSize - _readAheadEnd);
                 if (read == 0)
-                    throw new EndOfStreamException();
+                    ThrowHelper.ThrowEndOfStream();
                 _readAheadEnd += read;
             }
 
@@ -205,7 +205,7 @@ internal sealed class XlsBiffStream : IDisposable
             _readAheadStart = 0;
             _readAheadEnd = 0;
             if (BaseStream.ReadAtLeast(dest, destOffset, count, count, throwOnEndOfStream: false) != count)
-                throw new EndOfStreamException();
+                ThrowHelper.ThrowEndOfStream();
         }
     }
 

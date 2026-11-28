@@ -7,6 +7,35 @@ namespace ExcelDataReader.Tests;
 
 public class NumericCellConversionTests
 {
+    [TestCase(-5L, 0L, 10L, 0L)]
+    [TestCase(5L, 0L, 10L, 5L)]
+    [TestCase(15L, 0L, 10L, 10L)]
+    [TestCase(5L, 3L, 3L, 3L)]
+    public void ClampPreservesInclusiveBounds(long value, long min, long max, long expected)
+    {
+        Assert.That(Math.Clamp(value, min, max), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void ClampRejectsInvertedBounds()
+    {
+        var oldUiCulture = CultureInfo.CurrentUICulture;
+        var oldCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
+            var exception = Assert.Throws<ArgumentException>(() => Math.Clamp(0L, 2L, -1L));
+            Assert.That(exception!.ParamName, Is.Null);
+            Assert.That(exception.Message, Is.EqualTo("'2' cannot be greater than -1."));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = oldUiCulture;
+            CultureInfo.CurrentCulture = oldCulture;
+        }
+    }
+
     [Test]
     public void Issue791_NumberFormatSectionsUseCellValue(
         [Values("xls", "xlsx", "xlsb")] string format, [Values(false, true)] bool singlePass)
@@ -138,6 +167,21 @@ public class NumericCellConversionTests
         Assert.That(workbook.ConvertNumericValue(double.NegativeInfinity, 46, false), Is.EqualTo(double.NegativeInfinity));
         Assert.That(double.IsNaN((double)workbook.ConvertNumericValue(double.NaN, 46, false)), Is.True);
         Assert.That(workbook.ConvertNumericValue(int.MaxValue, 46, false), Is.EqualTo(int.MaxValue));
+    }
+
+    [Test]
+    public void DateTimeHelperPreservesInvalidValueExceptions()
+    {
+        var invalidDate = Assert.Throws<ArgumentException>(() => DateTimeHelper.FromOADate(3000000, 0));
+        Assert.That(invalidDate!.ParamName, Is.EqualTo("value"));
+        Assert.That(invalidDate.Message, Does.StartWith("OA Date out of range"));
+
+        var nan = Assert.Throws<ArgumentException>(() => DateTimeHelper.DurationFromDays(double.NaN));
+        Assert.That(nan!.ParamName, Is.EqualTo("value"));
+        Assert.That(nan.Message, Does.StartWith("Value cannot be NaN."));
+
+        var overflow = Assert.Throws<OverflowException>(() => DateTimeHelper.DurationFromDays(double.PositiveInfinity));
+        Assert.That(overflow!.Message, Is.EqualTo("Value is outside the range of a TimeSpan."));
     }
 
     [TestCase(false)]

@@ -1,5 +1,4 @@
 using ExcelDataReader.Core;
-using ExcelDataReader.Exceptions;
 
 namespace ExcelDataReader;
 
@@ -27,13 +26,13 @@ public sealed record CellRange(int FromColumn, int FromRow, int ToColumn, int To
             ReadOnlySpan<char> span = range;
             if (!ReferenceHelper.ParseReference(span[..index], out int fromColumn, out int fromRow) ||
                 !ReferenceHelper.ParseReference(span[(index + 1)..], out int toColumn, out int toRow))
-                throw new ExcelReaderException("Invalid cell range reference.");
+                return ThrowHelper.ThrowInvalidCellRange();
 
             // 0 indexed vs 1 indexed
             return new(fromColumn - 1, fromRow - 1, toColumn - 1, toRow - 1);
         }
 
-        throw new ExcelReaderException("Invalid cell range reference.");
+        return ThrowHelper.ThrowInvalidCellRange();
     }
 #else
     internal static CellRange Parse(string range)
@@ -46,13 +45,13 @@ public sealed record CellRange(int FromColumn, int FromRow, int ToColumn, int To
         {
             if (!ReferenceHelper.ParseReference(fromTo[0], out int fromColumn, out int fromRow) ||
                 !ReferenceHelper.ParseReference(fromTo[1], out int toColumn, out int toRow))
-                throw new ExcelReaderException("Invalid cell range reference.");
+                return ThrowHelper.ThrowInvalidCellRange();
 
             // 0 indexed vs 1 indexed
             return new(fromColumn - 1, fromRow - 1, toColumn - 1, toRow - 1);
         }
 
-        throw new ExcelReaderException("Invalid cell range reference.");
+        return ThrowHelper.ThrowInvalidCellRange();
     }
 #endif
 }

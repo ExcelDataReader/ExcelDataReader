@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace ExcelDataReader.Tests;
 
 [TestFixture]
@@ -30,6 +32,57 @@ public class ExcelReaderFactoryTests
         Assert.Throws<ArgumentOutOfRangeException>(() => stream.ReadAtLeast(buffer, 1, 2, 3));
         Assert.That(stream.ReadAtLeast(buffer, 1, 2, 0), Is.Zero);
         Assert.That(stream.Position, Is.Zero);
+    }
+
+    [Test]
+    public void ReadAtLeastValidatesBufferRangeBeforeReading()
+    {
+        using var stream = new ShortReadStream([1, 2, 3], 1);
+        var buffer = new byte[4];
+        Assert.That(Assert.Throws<ArgumentNullException>(() => _ = stream.ReadAtLeast(null!, 0, 0, 0))!.ParamName, Is.EqualTo("buffer"));
+
+        (int Offset, int Count, string ParamName)[] invalidRanges =
+        [
+            (-1, 0, "offset"),
+            (int.MinValue, -1, "offset"),
+            (0, -1, "count"),
+            (3, 2, "count"),
+            (5, 0, "count"),
+            (int.MaxValue, 0, "count"),
+            (1, int.MaxValue, "count"),
+        ];
+        foreach (var range in invalidRanges)
+        {
+            var exception = Assert.Throws<ArgumentOutOfRangeException>(() => _ = stream.ReadAtLeast(buffer, range.Offset, range.Count, 0));
+            Assert.That(exception!.ParamName, Is.EqualTo(range.ParamName));
+        }
+
+        Assert.That(Assert.Throws<ArgumentOutOfRangeException>(() => _ = stream.ReadAtLeast(buffer, 0, 2, -1))!.ParamName, Is.EqualTo("minimumBytes"));
+        Assert.That(Assert.Throws<ArgumentOutOfRangeException>(() => _ = stream.ReadAtLeast(buffer, 0, 2, 3))!.ParamName, Is.EqualTo("minimumBytes"));
+        Assert.That(stream.ReadAtLeast(buffer, buffer.Length, 0, 0), Is.Zero);
+        Assert.That(stream.Position, Is.Zero);
+        Assert.That(stream.ReadAtLeast(buffer, 1, 2, 2), Is.EqualTo(2));
+        Assert.That(buffer, Is.EqualTo(new byte[] { 0, 1, 2, 0 }));
+    }
+
+    [Test]
+    public void ReadAtLeastUsesStandardMinimumBytesMessages()
+    {
+        var oldUiCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            using var stream = new MemoryStream();
+            var buffer = new byte[2];
+            var negative = Assert.Throws<ArgumentOutOfRangeException>(() => _ = stream.ReadAtLeast(buffer, 0, 2, -1));
+            var tooLarge = Assert.Throws<ArgumentOutOfRangeException>(() => _ = stream.ReadAtLeast(buffer, 0, 2, 3));
+            Assert.That(negative!.Message, Does.StartWith("Non-negative number required."));
+            Assert.That(tooLarge!.Message, Does.StartWith("Must not be greater than the length of the buffer."));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = oldUiCulture;
+        }
     }
 
     [TestCase(1)]

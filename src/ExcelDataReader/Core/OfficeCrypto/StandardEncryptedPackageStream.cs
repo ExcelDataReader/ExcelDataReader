@@ -111,6 +111,8 @@ internal sealed class StandardEncryptedPackageStream : Stream
 
     private CryptoStream GetBaseStream()
     {
-        return BaseStream ?? throw new ObjectDisposedException(nameof(StandardEncryptedPackageStream));
+        var stream = BaseStream;
+        ObjectDisposedException.ThrowIf(stream == null, this);
+        return stream;
     }
 }

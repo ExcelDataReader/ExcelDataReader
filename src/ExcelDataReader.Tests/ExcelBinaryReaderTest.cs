@@ -1050,16 +1050,10 @@ public class ExcelBinaryReaderTest : ExcelWorkbookTestBase
         reader.Read();
         Assert.That(reader.GetString(0), Is.EqualTo("10x10"));
 
-        reader.Read();
-        reader.Read();
-        reader.Read();
-        reader.Read();
-        reader.Read();
-        reader.Read();
-        reader.Read();
-        reader.Read();
-        reader.Read();
+        for (int i = 2; i < 10; i++)
+            Assert.That(reader.Read(), Is.True);
         Assert.That(reader.GetString(9), Is.EqualTo("10x27"));
+        Assert.That(reader.Read(), Is.False);
     }
 
     [Test]
@@ -1084,17 +1078,11 @@ public class ExcelBinaryReaderTest : ExcelWorkbookTestBase
         Assert.That(reader.IsDBNull(0), Is.True);
         Assert.Throws<InvalidCastException>(() => reader.GetString(0));
 
-        reader.Read();
-        reader.Read();
-        reader.Read();
-        reader.Read();
-        reader.Read();
-        reader.Read();
-        reader.Read();
-        reader.Read();
-        reader.Read();
+        for (int i = 2; i < 10; i++)
+            Assert.That(reader.Read(), Is.True);
         Assert.That(reader.IsDBNull(9), Is.True);
         Assert.Throws<InvalidCastException>(() => reader.GetString(9));
+        Assert.That(reader.Read(), Is.False);
     }
 
     [Test]

@@ -85,12 +85,13 @@ public class DecodedCellMaterializationTests
         for (int pass = 0; pass < 2; pass++)
         {
             Assert.That(reader.Read(), Is.True);
-            Assert.Throws<InvalidOperationException>(() =>
+            var exception = Assert.Throws<InvalidOperationException>(() =>
             {
                 while (reader.Read())
                 {
                 }
             });
+            Assert.That(exception!.Message, Is.EqualTo("File contains out-of-order cells. Use SinglePassMode = false to read this file."));
             reader.Reset();
         }
     }

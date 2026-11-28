@@ -54,9 +54,14 @@ public class ReferenceHelperTests
     [TestCase("A1:A2147483648")]
     [TestCase("A1:invalid")]
     [TestCase("invalid")]
+    [TestCase("")]
+    [TestCase(":A1")]
+    [TestCase("A1:")]
+    [TestCase("A1:B2:C3")]
     public void InvalidRangesAreRejected(string reference)
     {
-        Assert.Throws<ExcelReaderException>(() => CellRange.Parse(reference));
+        var exception = Assert.Throws<ExcelReaderException>(() => CellRange.Parse(reference));
+        Assert.That(exception!.Message, Is.EqualTo("Invalid cell range reference."));
     }
 
     [TestCase("A1", 0, 0)]
@@ -64,5 +69,11 @@ public class ReferenceHelperTests
     public void SingleCellRangesAreAccepted(string reference, int column, int row)
     {
         Assert.That(CellRange.Parse(reference), Is.EqualTo(new CellRange(column, row, column, row)));
+    }
+
+    [Test]
+    public void TwoCellRangeIsAccepted()
+    {
+        Assert.That(CellRange.Parse("A1:C5"), Is.EqualTo(new CellRange(0, 0, 2, 4)));
     }
 }

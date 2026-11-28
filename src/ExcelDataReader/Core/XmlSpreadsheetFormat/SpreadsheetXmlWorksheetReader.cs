@@ -89,7 +89,7 @@ internal sealed class SpreadsheetXmlWorksheetReader : IWorksheetReader
             {
                 _physicalRowPending = false;
                 if (_mode == WorksheetReadMode.Materialize && _currentRowIndex < _nextLogicalRow)
-                    throw new XmlException("SpreadsheetML rows must be in ascending index order.");
+                    ThrowHelper.ThrowXml("SpreadsheetML rows must be in ascending index order.");
 
                 BeginPhysicalRow();
                 if (EmitRowBegin(ref handler))

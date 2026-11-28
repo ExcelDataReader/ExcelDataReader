@@ -9,6 +9,32 @@ namespace ExcelDataReader.Tests;
 [Parallelizable]
 public class ExcelCsvReaderTest
 {
+    [TestCase(false)]
+    [TestCase(true)]
+    public void CellAccessorsRequireRow(bool singlePass)
+    {
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes("a,b\n1,2"));
+        using var reader = ExcelReaderFactory.CreateCsvReader(stream, new ExcelReaderConfiguration { SinglePassMode = singlePass });
+        ExcelTestBase.AssertCellAccessorsRequireRow(reader);
+        Assert.That(reader.Read(), Is.True);
+        Assert.That(reader.GetString(0), Is.EqualTo("a"));
+        ExcelTestBase.AssertColumnAccessorsRejectInvalidIndex(reader);
+        Assert.That(reader.Read(), Is.True);
+        Assert.That(reader.GetString(0), Is.EqualTo("1"));
+        Assert.That(reader.Read(), Is.False);
+        ExcelTestBase.AssertCellAccessorsRequireRow(reader);
+        Assert.That(reader.FieldCount, Is.EqualTo(2));
+        Assert.That(reader.GetColumnWidth(0), Is.EqualTo(8.43));
+        Assert.That(reader.Read(), Is.False);
+        ExcelTestBase.AssertCellAccessorsRequireRow(reader);
+        reader.Reset();
+        ExcelTestBase.AssertCellAccessorsRequireRow(reader);
+        Assert.That(reader.Read(), Is.True);
+        Assert.That(reader.GetString(0), Is.EqualTo("a"));
+        reader.Close();
+        ExcelTestBase.AssertCellAccessorsRequireRow(reader);
+    }
+
     [TestCase("", 0)]
     [TestCase("a||b\nc||d", 0)]
     [TestCase("a||b\nc||d", 1)]
@@ -408,15 +434,8 @@ public class ExcelCsvReaderTest
         Assert.That(reader.GetColumnWidth(2), Is.EqualTo(8.43));
         Assert.That(reader.GetColumnWidth(3), Is.EqualTo(8.43));
         Assert.That(reader.GetColumnWidth(4), Is.EqualTo(8.43));
-
-        var expectedException = typeof(ArgumentException);
-
-        var exception = Assert.Throws(expectedException, () =>
-        {
-            reader.GetColumnWidth(5);
-        });
-
-        Assert.That(exception.Message, Does.StartWith($"Column at index 5 does not exist"));
+        Assert.Throws<IndexOutOfRangeException>(() => reader.GetColumnWidth(-1));
+        Assert.Throws<IndexOutOfRangeException>(() => reader.GetColumnWidth(5));
     }
 
     [Test]

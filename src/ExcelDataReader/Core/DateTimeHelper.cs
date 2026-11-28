@@ -42,7 +42,7 @@ internal static class DateTimeHelper
 
         ticks += DoubleDateOffset;
         if (ticks is < 0 or >= MaxTicks)
-            throw new ArgumentException("OA Date out of range", nameof(value));
+            ThrowHelper.ThrowArgument("OA Date out of range", nameof(value));
 
         return new DateTime(ticks, DateTimeKind.Unspecified);
     }
@@ -50,9 +50,9 @@ internal static class DateTimeHelper
     private static long DaysToTicks(double value)
     {
         if (double.IsNaN(value))
-            throw new ArgumentException("Value cannot be NaN.", nameof(value));
+            ThrowHelper.ThrowArgument("Value cannot be NaN.", nameof(value));
         if (value > TimeSpan.MaxValue.TotalDays || value < TimeSpan.MinValue.TotalDays)
-            throw new OverflowException("Value is outside the range of a TimeSpan.");
+            ThrowHelper.ThrowOverflow("Value is outside the range of a TimeSpan.");
 
         // Keep whole days separate so large serials do not lose fractional ticks during multiplication.
         long days = (long)value;

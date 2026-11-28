@@ -116,6 +116,8 @@ The `AsDataSet()` extension method is a convenient helper for quickly getting th
 | `DocumentProperties` | returns immutable workbook document properties populated during open. See [Document properties](#document-properties). |
 | The typed `Get*()` methods                                                              | throw `InvalidCastException` unless the types match exactly.                                                                                                                                                            |
 
+Supported value and cell-metadata accessors require a current row and throw `InvalidOperationException` before the first successful `Read()` or after it returns `false`. With a current row, they throw `IndexOutOfRangeException` when the index is negative or at least `FieldCount`. `GetColumnWidth()` uses the same bounds but does not require a current row.
+
 ### Cell comments
 
 `GetComment(columnIndex)` returns an immutable `CellCommentThread` for the current
@@ -352,6 +354,14 @@ See also:
 - https://www.nuget.org/packages/ExcelNumberFormat
 
 ## Upgrading from 3.x to 4.0
+
+### Cell access after the last row
+
+Value and cell-metadata accessors now consistently throw `InvalidOperationException` after `Read()` returns `false`. Previously, some retained access to the last row.
+
+### Column width index validation
+
+`GetColumnWidth()` now throws `IndexOutOfRangeException` for negative indices or indices at or above `FieldCount`. Previously, negative indices typically returned the default width, and indices at or above `FieldCount` threw `ArgumentException`.
 
 ### Unsupported XLS code pages
 

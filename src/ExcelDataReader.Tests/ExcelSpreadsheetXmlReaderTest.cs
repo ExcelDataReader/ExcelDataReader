@@ -361,7 +361,8 @@ public partial class ExcelSpreadsheetXmlReaderTest : ExcelTestBase
             """,
             singlePass);
         Assert.That(reader.Read(), Is.True);
-        Assert.Throws<XmlException>(() => reader.Read());
+        var exception = Assert.Throws<XmlException>(() => reader.Read());
+        Assert.That(exception!.Message, Is.EqualTo("SpreadsheetML rows must be in ascending index order."));
     }
 
     [Test]

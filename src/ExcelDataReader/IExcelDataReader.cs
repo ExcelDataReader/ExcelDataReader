@@ -128,6 +128,7 @@ public interface IExcelDataReader : IDataReader
     /// </summary>
     /// <param name="i">The index of the column to find.</param>
     /// <returns>The width of the specified column.</returns>
+    /// <exception cref="IndexOutOfRangeException">The column is outside the current field count.</exception>
     double GetColumnWidth(int i);
 
     /// <summary>

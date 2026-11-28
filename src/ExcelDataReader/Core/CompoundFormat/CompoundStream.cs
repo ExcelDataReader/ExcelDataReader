@@ -1,4 +1,6 @@
-﻿using ExcelDataReader.Exceptions;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
+using ExcelDataReader.Exceptions;
 
 namespace ExcelDataReader.Core.CompoundFormat;
 
@@ -77,6 +79,7 @@ internal sealed class CompoundStream : Stream
 
     public override int Read(byte[] buffer, int offset, int count)
     {
+        Stream.ValidateBufferArguments(buffer, offset, count);
 #if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
         return Read(buffer.AsSpan(offset, count));
 #else
@@ -163,6 +166,13 @@ internal sealed class CompoundStream : Stream
         base.Dispose(disposing);
     }
 
+    [DoesNotReturn]
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ThrowEndOfFile()
+    {
+        throw new CompoundDocumentException(Errors.ErrorEndOfFile);
+    }
+
     private void ReadSector()
     {
         if (IsMini)
@@ -177,7 +187,8 @@ internal sealed class CompoundStream : Stream
 
     private void ReadMiniSector()
     {
-        var baseStream = BaseStream ?? throw new ObjectDisposedException(nameof(CompoundStream));
+        var baseStream = BaseStream;
+        ObjectDisposedException.ThrowIf(baseStream == null, this);
 
         if (RootSectorChain == null)
         {
@@ -190,7 +201,7 @@ internal sealed class CompoundStream : Stream
         var rootSectorIndex = miniStreamOffset / Document.Header.SectorSize;
         if (rootSectorIndex >= RootSectorChain.Count)
         {
-            throw new CompoundDocumentException(Errors.ErrorEndOfFile);
+            ThrowEndOfFile();
         }
 
         var rootSector = RootSectorChain[rootSectorIndex];
@@ -201,7 +212,7 @@ internal sealed class CompoundStream : Stream
         var chunkSize = (int)Math.Min(Length - Offset, Document.Header.MiniSectorSize);
         if (baseStream.ReadAtLeast(_sectorBuffer, 0, chunkSize, chunkSize, throwOnEndOfStream: false) < chunkSize)
         {
-            throw new CompoundDocumentException(Errors.ErrorEndOfFile);
+            ThrowEndOfFile();
         }
 
         _sectorBufferValidLength = chunkSize;
@@ -211,7 +222,8 @@ internal sealed class CompoundStream : Stream
 
     private void ReadRegularSector()
     {
-        var baseStream = BaseStream ?? throw new ObjectDisposedException(nameof(CompoundStream));
+        var baseStream = BaseStream;
+        ObjectDisposedException.ThrowIf(baseStream == null, this);
 
         var sector = SectorChain[SectorChainOffset];
         baseStream.Seek(Document.GetSectorOffset(sector), SeekOrigin.Begin);
@@ -219,7 +231,7 @@ internal sealed class CompoundStream : Stream
         var chunkSize = (int)Math.Min(Length - Offset, Document.Header.SectorSize);
         if (baseStream.ReadAtLeast(_sectorBuffer, 0, chunkSize, chunkSize, throwOnEndOfStream: false) < chunkSize)
         {
-            throw new CompoundDocumentException(Errors.ErrorEndOfFile);
+            ThrowEndOfFile();
         }
 
         _sectorBufferValidLength = chunkSize;

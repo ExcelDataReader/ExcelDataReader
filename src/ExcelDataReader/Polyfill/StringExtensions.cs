@@ -3,10 +3,13 @@ namespace System;
 
 internal static class StringExtensions
 {
-    public static bool StartsWith(this string value, char start) =>
-        value.Length > 0 && value[0] == start;
+    extension(string value)
+    {
+        public bool StartsWith(char start) =>
+            value.Length > 0 && value[0] == start;
 
-    public static bool Contains(this string value, char character) =>
-        value.IndexOf(character) >= 0;
+        public bool Contains(char character) =>
+            value.IndexOf(character) >= 0;
+    }
 }
 #endif

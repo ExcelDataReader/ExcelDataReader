@@ -46,7 +46,7 @@ internal static class XlsFormulaStringReader
 
         reader.Flush(strings);
         if (strings.Count == 0)
-            throw new ExcelReaderException(Errors.ErrorBiffStringSize);
+            ThrowHelper.ThrowBiffStringSize();
         return strings[0];
     }
 

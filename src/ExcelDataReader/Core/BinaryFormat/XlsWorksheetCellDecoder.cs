@@ -1,5 +1,4 @@
 using System.Text;
-using ExcelDataReader.Exceptions;
 
 namespace ExcelDataReader.Core.BinaryFormat;
 
@@ -120,7 +119,7 @@ internal sealed class XlsWorksheetCellDecoder(XlsWorksheet worksheet)
             int start = offset + 3;
             int byteCount = multiByte ? characterCount * 2 : characterCount;
             if (frame.RecordSize + 4 - start < byteCount)
-                throw new ExcelReaderException(Errors.ErrorBiffStringSize);
+                ThrowHelper.ThrowBiffStringSize();
 
             if (multiByte)
                 return Encoding.Unicode.GetString(frame.Bytes, start, byteCount);

@@ -1,6 +1,5 @@
 using System.Text;
 using ExcelDataReader.Core.BinaryFormat;
-using ExcelDataReader.Exceptions;
 
 namespace ExcelDataReader.Core.OpenXmlFormat.BinaryFormat;
 
@@ -101,11 +100,11 @@ internal abstract class BiffReader(Stream stream) : IDisposable
         if (!TryReadVariableValue(buffer, out recordId))
             return false;
         if (!TryReadVariableValue(buffer, out recordLength))
-            throw new ExcelReaderException(Errors.ErrorBiffRecordSizeInvalid);
+            ThrowHelper.ThrowInvalidBiffRecordSize();
 
         buffer = _frameBuffer.GetBuffer((int)recordLength);
         if (Stream.ReadAtLeast(buffer, 0, (int)recordLength, (int)recordLength, throwOnEndOfStream: false) != recordLength)
-            throw new ExcelReaderException(Errors.ErrorBiffRecordSizeInvalid);
+            ThrowHelper.ThrowInvalidBiffRecordSize();
 
         return true;
     }
@@ -124,7 +123,7 @@ internal abstract class BiffReader(Stream stream) : IDisposable
             return true;
 
         if (Stream.Read(buffer, 0, 1) == 0)
-            throw new ExcelReaderException(Errors.ErrorBiffRecordSizeInvalid);
+            ThrowHelper.ThrowInvalidBiffRecordSize();
         byte b2 = buffer[0];
         value = ((uint)(b2 & 0x7F) << 7) | value;
 
@@ -132,7 +131,7 @@ internal abstract class BiffReader(Stream stream) : IDisposable
             return true;
 
         if (Stream.Read(buffer, 0, 1) == 0)
-            throw new ExcelReaderException(Errors.ErrorBiffRecordSizeInvalid);
+            ThrowHelper.ThrowInvalidBiffRecordSize();
         byte b3 = buffer[0];
         value = ((uint)(b3 & 0x7F) << 14) | value;
 
@@ -140,12 +139,12 @@ internal abstract class BiffReader(Stream stream) : IDisposable
             return true;
 
         if (Stream.Read(buffer, 0, 1) == 0)
-            throw new ExcelReaderException(Errors.ErrorBiffRecordSizeInvalid);
+            ThrowHelper.ThrowInvalidBiffRecordSize();
         byte b4 = buffer[0];
         value = ((uint)(b4 & 0x7F) << 21) | value;
 
         if ((b4 & 0x80) != 0)
-            throw new ExcelReaderException(Errors.ErrorBiffRecordSizeInvalid);
+            ThrowHelper.ThrowInvalidBiffRecordSize();
 
         return true;
     }

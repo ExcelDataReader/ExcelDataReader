@@ -175,6 +175,7 @@ public class FormatReaderTest
     {
         var exception = Assert.Throws<ArgumentOutOfRangeException>(() => new NumberFormatString(text));
         Assert.That(exception.ParamName, Is.EqualTo("length"));
+        Assert.That(exception.ActualValue, Is.EqualTo(1));
     }
 
     [TestCase("/2147483648")]

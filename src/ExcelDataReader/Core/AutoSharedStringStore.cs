@@ -82,7 +82,7 @@ internal sealed class AutoSharedStringStore : ISharedStringStore
     {
         CheckCanAdd();
         if (offset < 0 || characterCount < 0 || characterCount > (buffer.Length - offset) / 2)
-            throw new ArgumentOutOfRangeException(nameof(characterCount));
+            ThrowHelper.ThrowArgumentOutOfRange(nameof(characterCount));
         if (TryAddUtf16(buffer, offset, characterCount))
             return;
         if (!TryWriteUtf16(buffer, offset, characterCount))
@@ -112,9 +112,9 @@ internal sealed class AutoSharedStringStore : ISharedStringStore
     {
         ThrowIfDisposed();
         if (!_sealed)
-            throw new InvalidOperationException("Shared string storage is not sealed.");
+            ThrowHelper.ThrowInvalidOperation("Shared string storage is not sealed.");
         if ((uint)index >= (uint)Count)
-            throw new ArgumentOutOfRangeException(nameof(index));
+            ThrowHelper.ThrowArgumentOutOfRange(nameof(index));
         if (_strings != null)
             return _strings[index];
 
@@ -141,7 +141,7 @@ internal sealed class AutoSharedStringStore : ISharedStringStore
             entry = DecodeEntry(indexBuffer, start);
             long end = checked(entry.Offset + (long)entry.Length * 2);
             if (entry.Offset < 0 || (entry.Offset & 1) != 0 || entry.Length < 0 || end > _length)
-                throw new IOException("Invalid shared string index data.");
+                ThrowHelper.ThrowIOException("Invalid shared string index data.");
         }
 
         string value;
@@ -506,9 +506,9 @@ internal sealed class AutoSharedStringStore : ISharedStringStore
     {
         ThrowIfDisposed();
         if (_sealed)
-            throw new InvalidOperationException("Shared string storage is sealed.");
+            ThrowHelper.ThrowInvalidOperation("Shared string storage is sealed.");
         if (Count == int.MaxValue)
-            throw new IOException("Too many shared strings.");
+            ThrowHelper.ThrowIOException("Too many shared strings.");
     }
 
     private void WriteEntry(Entry entry)

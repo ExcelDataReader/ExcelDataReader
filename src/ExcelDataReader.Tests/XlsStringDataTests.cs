@@ -27,6 +27,21 @@ public class XlsStringDataTests
     public void CompressedUnicodeRejectsTruncatedCharacters()
     {
         byte[] bytes = [0, 0, 3, 0, 2, 0, 65];
-        Assert.Throws<ExcelReaderException>(() => XlsStringData.Read(new XlsBiffFrame(bytes), 4, true, true));
+        var exception = Assert.Throws<ExcelReaderException>(() => XlsStringData.Read(new XlsBiffFrame(bytes), 4, true, true));
+        Assert.That(exception!.Message, Is.EqualTo(Errors.ErrorBiffStringSize));
+    }
+
+    [Test]
+    public void FrameRangePreservesValidation()
+    {
+        var frame = new XlsBiffFrame([0, 0, 3, 0, 1, 2, 3]);
+        Assert.DoesNotThrow(() => frame.EnsureRange(4, 3));
+
+        var negativeOffset = Assert.Throws<ArgumentException>(() => frame.EnsureRange(-1, 1));
+        var negativeCount = Assert.Throws<ArgumentException>(() => frame.EnsureRange(0, -1));
+        var truncated = Assert.Throws<ExcelReaderException>(() => frame.EnsureRange(5, 3));
+        Assert.That(negativeOffset!.Message, Is.EqualTo(Errors.ErrorBiffRecordSize));
+        Assert.That(negativeCount!.Message, Is.EqualTo(Errors.ErrorBiffRecordSize));
+        Assert.That(truncated!.Message, Is.EqualTo(Errors.ErrorBiffRecordSize));
     }
 }

@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using ExcelDataReader.Exceptions;
 
 namespace ExcelDataReader.Core.BinaryFormat;
 
@@ -135,9 +134,9 @@ internal readonly struct XlsBiffFrame(byte[] bytes)
     public void EnsureRange(int offset, int count)
     {
         if (offset < 0 || count < 0)
-            throw new ArgumentException(Errors.ErrorBiffRecordSize);
+            ThrowHelper.ThrowBiffRecordSizeArgument();
         if (offset > RecordSize + 4 - count)
-            throw new ExcelReaderException(Errors.ErrorBiffRecordSize);
+            ThrowHelper.ThrowBiffRecordSize();
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

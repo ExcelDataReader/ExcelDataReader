@@ -1,5 +1,4 @@
 using System.Text;
-using ExcelDataReader.Exceptions;
 
 namespace ExcelDataReader.Core.BinaryFormat;
 
@@ -32,7 +31,7 @@ internal sealed class XlsStringData
             bool multiByte = (frame.ReadStringByteAt(offset++) & 1) != 0;
             int byteCount = multiByte ? count * 2 : count;
             if (frame.RecordSize + 4 - offset < byteCount)
-                throw new ExcelReaderException(Errors.ErrorBiffStringSize);
+                ThrowHelper.ThrowBiffStringSize();
 
             if (multiByte)
                 return new XlsStringData(Encoding.Unicode.GetString(frame.Bytes, offset, byteCount));

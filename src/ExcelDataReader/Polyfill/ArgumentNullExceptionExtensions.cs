@@ -11,8 +11,15 @@ internal static class ArgumentNullExceptionExtensions
         public static void ThrowIfNull([NotNull] object? argument, [CallerArgumentExpression(nameof(argument))] string? paramName = null)
         {
             if (argument == null)
-                throw new ArgumentNullException(paramName);
+                Throw(paramName);
         }
+    }
+
+    [DoesNotReturn]
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Throw(string? paramName)
+    {
+        throw new ArgumentNullException(paramName);
     }
 }
 #endif

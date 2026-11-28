@@ -1,4 +1,5 @@
 #if !NET8_0_OR_GREATER
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 namespace System;
@@ -11,8 +12,15 @@ internal static class ArgumentOutOfRangeExceptionExtensions
             where T : IComparable<T>
         {
             if (value.CompareTo(other) < 0)
-                throw new ArgumentOutOfRangeException(paramName, value, null);
+                Throw(value, paramName);
         }
+    }
+
+    [DoesNotReturn]
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Throw<T>(T value, string? paramName)
+    {
+        throw new ArgumentOutOfRangeException(paramName, value, null);
     }
 }
 #endif

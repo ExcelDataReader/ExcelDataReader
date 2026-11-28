@@ -82,6 +82,45 @@ public class EncryptionTests
         }
     }
 
+    [Test]
+    public void AgileReadValidatesBufferArguments()
+    {
+        using var source = Configuration.GetTestWorkbook("agile_AES128_SHA1_CBC_pwd_password.xlsx");
+        var document = new CompoundDocument(source);
+        var info = document.FindEntry("EncryptionInfo")!;
+        var encryption = EncryptionInfo.Create(document.ReadStream(source, info.StreamFirstSector, (int)info.StreamSize, info.IsEntryMiniStream));
+        var package = document.FindEntry("EncryptedPackage")!;
+        using var input = new CompoundStream(document, source, package.StreamFirstSector, (int)package.StreamSize, package.IsEntryMiniStream, true);
+        using var stream = encryption.CreateEncryptedPackageStream(input, encryption.GenerateSecretKey("password"));
+        var buffer = new byte[4];
+
+        Assert.That(Assert.Throws<ArgumentNullException>(() => _ = stream.Read(null!, 0, 0))!.ParamName, Is.EqualTo("buffer"));
+        Assert.That(Assert.Throws<ArgumentNullException>(() => _ = stream.Read(null!, -1, -1))!.ParamName, Is.EqualTo("buffer"));
+        (int Offset, int Count, string ParamName)[] invalidRanges =
+        [
+            (-1, 0, "offset"),
+            (int.MinValue, -1, "offset"),
+            (0, -1, "count"),
+            (3, 2, "count"),
+            (5, 0, "count"),
+            (int.MaxValue, 0, "count"),
+            (1, int.MaxValue, "count"),
+        ];
+        foreach (var range in invalidRanges)
+        {
+            var exception = Assert.Throws<ArgumentOutOfRangeException>(() => _ = stream.Read(buffer, range.Offset, range.Count));
+            Assert.That(exception!.ParamName, Is.EqualTo(range.ParamName));
+        }
+
+        Assert.That(stream.Position, Is.Zero);
+        Assert.That(stream.Read(buffer, buffer.Length, 0), Is.Zero);
+        Assert.That(stream.Read(buffer, 1, 2), Is.EqualTo(2));
+        Assert.That(buffer, Is.EqualTo(new byte[] { 0, 0x50, 0x4b, 0 }));
+        stream.Dispose();
+        Assert.Throws<ArgumentNullException>(() => _ = stream.Read(null!, 0, 0));
+        Assert.Throws<ObjectDisposedException>(() => _ = stream.Read(buffer, 0, 0));
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void CleanupAttemptsEveryResourceAndPreservesFirstFailure(bool operationFailed)
@@ -369,6 +408,8 @@ public class EncryptionTests
         Assert.That(Assert.Throws<IOException>(decrypted.Dispose), Is.SameAs(input.DisposeError));
         Assert.That(input.CanRead, Is.False);
         Assert.DoesNotThrow(decrypted.Dispose);
+        Assert.Throws<ObjectDisposedException>(() => _ = decrypted.Read(new byte[1], 0, 1));
+        Assert.Throws<ObjectDisposedException>(() => decrypted.Seek(0, SeekOrigin.Begin));
         Assert.That(input.DisposeCount, Is.EqualTo(1));
     }
 

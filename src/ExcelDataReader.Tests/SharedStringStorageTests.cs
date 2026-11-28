@@ -461,6 +461,8 @@ public class SharedStringStorageTests
     public void AutoStorePreservesCodeUnitsAndDiskBufferBoundaries(SharedStringStorageMode mode)
     {
         using var store = new Store(mode);
+        var unsealed = Assert.Throws<InvalidOperationException>(() => store.Get(0));
+        Assert.That(unsealed!.Message, Is.EqualTo("Shared string storage is not sealed."));
         string[] values = [string.Empty, "\0\u00ff\u0080", "\uD800\uDC00\uD800", new string('a', 40000), new string('\u03BB', 40000)];
         for (int i = 0; i < 20; i++)
         {
@@ -474,9 +476,10 @@ public class SharedStringStorageTests
         Assert.That(store.Spilled, Is.EqualTo(mode == SharedStringStorageMode.SpillToDisk));
         if (mode == SharedStringStorageMode.SpillToDisk)
             Assert.That(store.ResidentBytes, Is.LessThanOrEqualTo(Budget));
-        Assert.Throws<ArgumentOutOfRangeException>(() => store.Get(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => store.Get(store.Count));
-        Assert.Throws<InvalidOperationException>(() => store.Add("after seal"));
+        Assert.That(Assert.Throws<ArgumentOutOfRangeException>(() => store.Get(-1))!.ParamName, Is.EqualTo("index"));
+        Assert.That(Assert.Throws<ArgumentOutOfRangeException>(() => store.Get(store.Count))!.ParamName, Is.EqualTo("index"));
+        var sealedStore = Assert.Throws<InvalidOperationException>(() => store.Add("after seal"));
+        Assert.That(sealedStore!.Message, Is.EqualTo("Shared string storage is sealed."));
     }
 
     [TestCase(false)]
@@ -618,10 +621,16 @@ public class SharedStringStorageTests
         Assert.That(exception!.Message, Is.EqualTo("Invalid BIFF record size."));
     }
 
-    [Test]
-    public void XlsbRecordWithTruncatedLengthHeaderIsRejected()
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(3)]
+    public void XlsbRecordWithTruncatedLengthHeaderIsRejected(int continuationCount)
     {
-        using var input = new MemoryStream([0x13, 0x80]);
+        byte[] record = new byte[1 + continuationCount];
+        record[0] = 0x13;
+        for (int i = 1; i < record.Length; i++)
+            record[i] = 0x80;
+        using var input = new MemoryStream(record);
         using var reader = new BiffSharedStringsReader(input);
 
         var exception = Assert.Throws<ExcelReaderException>(() => reader.Load(new SharedStringTable()));
@@ -771,7 +780,8 @@ public class SharedStringStorageTests
     public void Utf16IngestionRejectsRangesOutsideBuffer(int offset, int count)
     {
         using var store = new Store(SharedStringStorageMode.SpillToDisk);
-        Assert.Throws<ArgumentOutOfRangeException>(() => store.AddUtf16(new byte[8], offset, count));
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => store.AddUtf16(new byte[8], offset, count));
+        Assert.That(exception!.ParamName, Is.EqualTo("characterCount"));
         Assert.That(store.Count, Is.Zero);
     }
 

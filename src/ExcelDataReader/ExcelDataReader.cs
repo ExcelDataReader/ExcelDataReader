@@ -133,16 +133,14 @@ internal abstract class ExcelDataReader<TWorkbook, TWorksheet> : IExcelDataReade
 
     public object GetValue(int i)
     {
-        if (RowCells == null)
-            throw new InvalidOperationException("No data exists for the row/column.");
+        ThrowHelper.ThrowIfNoRowData(RowCells, _rowReader);
 
         return RowCells[i]?.Value ?? DBNull.Value;
     }
 
     public int GetValues(object[] values)
     {
-        if (RowCells == null)
-            throw new InvalidOperationException("No data exists for the row/column.");
+        ThrowHelper.ThrowIfNoRowData(RowCells, _rowReader);
 
         int readingLenth = values.Length > FieldCount ? FieldCount : values.Length;
         for (int i = 0; i < readingLenth; i++)
@@ -157,8 +155,7 @@ internal abstract class ExcelDataReader<TWorkbook, TWorksheet> : IExcelDataReade
 
     public string? GetNumberFormatString(int i)
     {
-        if (RowCells == null)
-            throw new InvalidOperationException("No data exists for the row/column.");
+        ThrowHelper.ThrowIfNoRowData(RowCells, _rowReader);
         if (RowCells[i]?.EffectiveStyle is not { } effectiveStyle)
             return null;
         return GetWorkbook().GetNumberFormatString(effectiveStyle.NumberFormatIndex, null)?.FormatString;
@@ -166,8 +163,7 @@ internal abstract class ExcelDataReader<TWorkbook, TWorksheet> : IExcelDataReade
 
     public string? GetNumberFormatString(int i, IFormatProvider? provider)
     {
-        if (RowCells == null)
-            throw new InvalidOperationException("No data exists for the row/column.");
+        ThrowHelper.ThrowIfNoRowData(RowCells, _rowReader);
         if (RowCells[i]?.EffectiveStyle is not { } effectiveStyle)
             return null;
         return GetWorkbook().GetNumberFormatString(effectiveStyle.NumberFormatIndex, provider)?.FormatString;
@@ -175,8 +171,7 @@ internal abstract class ExcelDataReader<TWorkbook, TWorksheet> : IExcelDataReade
 
     public int GetNumberFormatIndex(int i)
     {
-        if (RowCells == null)
-            throw new InvalidOperationException("No data exists for the row/column.");
+        ThrowHelper.ThrowIfNoRowData(RowCells, _rowReader);
         if (RowCells[i]?.EffectiveStyle is not { } effectiveStyle)
             return -1;
         return effectiveStyle.NumberFormatIndex;
@@ -186,10 +181,7 @@ internal abstract class ExcelDataReader<TWorkbook, TWorksheet> : IExcelDataReade
     {
         const double DefaultColumnWidth = 8.43D;
 
-        if (i >= FieldCount)
-        {
-            throw new ArgumentException($"Column at index {i} does not exist.", nameof(i));
-        }
+        ThrowHelper.ThrowIfColumnIndexOutOfRange(i, FieldCount);
 
         var columnWidths = _worksheetIterator?.Current?.ColumnWidths;
         if (columnWidths != null)
@@ -208,27 +200,22 @@ internal abstract class ExcelDataReader<TWorkbook, TWorksheet> : IExcelDataReade
 
     public CellStyle GetCellStyle(int i)
     {
-        if (RowCells == null)
-            throw new InvalidOperationException("No data exists for the row/column.");
+        ThrowHelper.ThrowIfNoRowData(RowCells, _rowReader);
 
         return (RowCells[i]?.EffectiveStyle ?? ExtendedFormat.Zero).CellStyle;
     }
 
     public CellError? GetCellError(int i)
     {
-        if (RowCells == null)
-            throw new InvalidOperationException("No data exists for the row/column.");
+        ThrowHelper.ThrowIfNoRowData(RowCells, _rowReader);
 
         return RowCells[i]?.Error;
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2201:Do not raise reserved exception types", Justification = "Match existing cell accessor column validation.")]
     public CellCommentThread? GetComment(int i)
     {
-        if (RowCells == null || _rowReader == null)
-            throw new InvalidOperationException("No data exists for the row/column.");
-        if ((uint)i >= (uint)FieldCount)
-            throw new IndexOutOfRangeException();
+        ThrowHelper.ThrowIfNoRowData(RowCells, _rowReader);
+        ThrowHelper.ThrowIfColumnIndexOutOfRange(i, FieldCount);
         if (!_commentsLoaded)
         {
             _comments = _worksheetIterator!.Current.LoadComments();
@@ -239,13 +226,10 @@ internal abstract class ExcelDataReader<TWorkbook, TWorksheet> : IExcelDataReade
     }
 
     /// <inheritdoc />
-    [SuppressMessage("Usage", "CA2201:Do not raise reserved exception types", Justification = "Match existing cell accessor column validation.")]
     public CellHyperlink? GetHyperlink(int i)
     {
-        if (RowCells == null || _rowReader == null)
-            throw new InvalidOperationException("No data exists for the row/column.");
-        if ((uint)i >= (uint)FieldCount)
-            throw new IndexOutOfRangeException();
+        ThrowHelper.ThrowIfNoRowData(RowCells, _rowReader);
+        ThrowHelper.ThrowIfColumnIndexOutOfRange(i, FieldCount);
         if (!_hyperlinksLoaded)
         {
             _hyperlinks = _worksheetIterator!.Current.LoadHyperlinks();
@@ -492,7 +476,7 @@ internal abstract class ExcelDataReader<TWorkbook, TWorksheet> : IExcelDataReade
         public WorksheetReadControl OnRow(int index, bool hidden, double? height)
         {
             if (index < owner._nextRowIndex)
-                throw new InvalidOperationException("Worksheet rows must be in ascending index order.");
+                ThrowHelper.ThrowInvalidOperation("Worksheet rows must be in ascending index order.");
 
             if (owner._pendingRowIndex == index)
             {

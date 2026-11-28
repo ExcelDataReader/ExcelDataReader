@@ -1,5 +1,3 @@
-using ExcelDataReader.Exceptions;
-
 namespace ExcelDataReader.Core.OpenXmlFormat.BinaryFormat;
 
 /// <summary>
@@ -21,10 +19,10 @@ internal sealed class BiffSharedStringsReader(Stream stream) : BiffReader(stream
 
             // Flags byte, character count and UTF-16 text; trailing rich text and phonetic data are ignored.
             if (recordLength < 1 + 4)
-                throw new ExcelReaderException(Errors.ErrorBiffStringSize);
+                ThrowHelper.ThrowBiffStringSize();
             uint length = GetDWord(buffer, 1);
             if (length > (recordLength - (1 + 4)) / 2)
-                throw new ExcelReaderException(Errors.ErrorBiffStringSize);
+                ThrowHelper.ThrowBiffStringSize();
             AddString(store, buffer, 1 + 4, (int)length);
         }
     }

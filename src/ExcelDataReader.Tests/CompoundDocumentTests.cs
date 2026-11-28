@@ -84,6 +84,82 @@ public class CompoundDocumentTests
         Assert.That(Encoding.ASCII.GetString(bytes), Is.EqualTo("mini stream"));
     }
 
+    [TestCase("Workbook")]
+    [TestCase("Small")]
+    public void DisposedCompoundStreamRejectsSectorReads(string entryName)
+    {
+        var source = CreateVersion4Workbook();
+        var document = new CompoundDocument(source);
+        var entry = document.FindEntry(entryName)!;
+        var stream = new CompoundStream(document, source, entry.StreamFirstSector, (int)entry.StreamSize, entry.IsEntryMiniStream, false);
+        stream.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => stream.Seek(0, SeekOrigin.Begin));
+    }
+
+    [TestCase("Workbook")]
+    [TestCase("Small")]
+    public void CompoundStreamValidatesReadBufferArguments(string entryName)
+    {
+        using var source = CreateVersion4Workbook();
+        var document = new CompoundDocument(source);
+        var entry = document.FindEntry(entryName)!;
+        using var stream = new CompoundStream(document, source, entry.StreamFirstSector, (int)entry.StreamSize, entry.IsEntryMiniStream, true);
+        var buffer = new byte[4];
+
+        Assert.That(Assert.Throws<ArgumentNullException>(() => _ = stream.Read(null!, 0, 0))!.ParamName, Is.EqualTo("buffer"));
+        (int Offset, int Count, string ParamName)[] invalidRanges =
+        [
+            (-1, 0, "offset"),
+            (int.MinValue, -1, "offset"),
+            (0, -1, "count"),
+            (3, 2, "count"),
+            (5, 0, "count"),
+            (int.MaxValue, 0, "count"),
+            (1, int.MaxValue, "count"),
+        ];
+        foreach (var range in invalidRanges)
+        {
+            var exception = Assert.Throws<ArgumentOutOfRangeException>(() => _ = stream.Read(buffer, range.Offset, range.Count));
+            Assert.That(exception!.ParamName, Is.EqualTo(range.ParamName));
+        }
+
+        Assert.That(stream.Position, Is.Zero);
+        Assert.That(stream.Read(buffer, buffer.Length, 0), Is.Zero);
+        Assert.That(stream.Read(buffer, 1, 2), Is.EqualTo(2));
+        Assert.That(stream.Position, Is.EqualTo(2));
+        stream.CopyTo(Stream.Null);
+        Assert.That(Assert.Throws<ArgumentOutOfRangeException>(() => _ = stream.Read(buffer, 0, -1))!.ParamName, Is.EqualTo("count"));
+        Assert.That(stream.Read(buffer, 0, buffer.Length), Is.Zero);
+    }
+
+    [TestCase("Workbook")]
+    [TestCase("Small")]
+    public void TruncatedCompoundSectorThrows(string entryName)
+    {
+        using var source = CreateVersion4Workbook();
+        var document = new CompoundDocument(source);
+        var entry = document.FindEntry(entryName)!;
+        long sectorOffset = entry.IsEntryMiniStream
+            ? document.GetSectorOffset(document.RootEntry.StreamFirstSector)
+            : document.GetSectorOffset(entry.StreamFirstSector);
+        source.SetLength(sectorOffset + 5);
+
+        var error = Assert.Throws<CompoundDocumentException>(() =>
+            new CompoundStream(document, source, entry.StreamFirstSector, (int)entry.StreamSize, entry.IsEntryMiniStream, true));
+        Assert.That(error!.Message, Is.EqualTo(Errors.ErrorEndOfFile));
+    }
+
+    [Test]
+    public void MissingRootMiniSectorThrows()
+    {
+        using var source = CreateVersion4Workbook();
+        var document = new CompoundDocument(source);
+        var error = Assert.Throws<CompoundDocumentException>(() =>
+            new CompoundStream(document, source, 64, 11, true, true));
+        Assert.That(error!.Message, Is.EqualTo(Errors.ErrorEndOfFile));
+    }
+
     [TestCase("10x10.xls", "Workbook")]
     [TestCase("standard_AES256_SHA1_ECB_pwd_password.xlsx", "EncryptionInfo")]
     [TestCase("standard_AES256_SHA1_ECB_pwd_password.xlsx", "EncryptedPackage")]

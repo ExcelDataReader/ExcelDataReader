@@ -67,13 +67,11 @@ internal sealed class AgileEncryptedPackageStream : Stream
 
     public override int Read(byte[] buffer, int offset, int count)
     {
+        System.IO.Stream.ValidateBufferArguments(buffer, offset, count);
 #if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
         return Read(buffer.AsSpan(offset, count));
 #else
-        ArgumentNullException.ThrowIfNull(buffer);
-        if (offset < 0 || count < 0 || offset > buffer.Length - count)
-            throw new ArgumentOutOfRangeException(nameof(offset));
-        _ = Stream ?? throw new ObjectDisposedException(nameof(AgileEncryptedPackageStream));
+        ObjectDisposedException.ThrowIf(Stream == null, this);
         count = (int)Math.Clamp(Length - Position, 0, count);
 
         int index = 0;
@@ -96,7 +94,7 @@ internal sealed class AgileEncryptedPackageStream : Stream
 #if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
     public override int Read(Span<byte> buffer)
     {
-        _ = Stream ?? throw new ObjectDisposedException(nameof(AgileEncryptedPackageStream));
+        ObjectDisposedException.ThrowIf(Stream == null, this);
         int count = (int)Math.Clamp(Length - Position, 0, buffer.Length);
 
         int index = 0;
@@ -118,7 +116,7 @@ internal sealed class AgileEncryptedPackageStream : Stream
 
     public override long Seek(long offset, SeekOrigin origin)
     {
-        _ = Stream ?? throw new ObjectDisposedException(nameof(AgileEncryptedPackageStream));
+        ObjectDisposedException.ThrowIf(Stream == null, this);
         long position = origin switch
         {
             SeekOrigin.Begin => offset,
@@ -163,7 +161,8 @@ internal sealed class AgileEncryptedPackageStream : Stream
 
     private void ReadSegment(int segmentIndex)
     {
-        var stream = Stream ?? throw new ObjectDisposedException(nameof(AgileEncryptedPackageStream));
+        var stream = Stream;
+        ObjectDisposedException.ThrowIf(stream == null, this);
 
         // NOTE: +8 skips EncryptedPackage header
         long offset = (long)segmentIndex * SegmentLength;

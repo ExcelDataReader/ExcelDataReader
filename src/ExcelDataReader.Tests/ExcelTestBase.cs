@@ -86,12 +86,29 @@ public abstract class ExcelTestBase
         Assert.That(columns[5].ColumnName, Is.EqualTo("Another One"));
     }
 
-    [Test]
-    public void Issue240_ExceptionBeforeRead()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Issue240_ExceptionBeforeRead(bool singlePass)
     {
-        using var reader = OpenReader("10x10");
-        var exception = Assert.Throws<InvalidOperationException>(() => reader.GetString(0));
-        Assert.That(exception.Message, Is.EqualTo("No data exists for the row/column."));
+        using var reader = OpenReader(OpenFixtureStream("10x10"), new ExcelReaderConfiguration { SinglePassMode = singlePass });
+        AssertCellAccessorsRequireRow(reader);
+        Assert.That(reader.Read(), Is.True);
+        Assert.That(reader.GetString(0), Is.EqualTo("col1"));
+        AssertColumnAccessorsRejectInvalidIndex(reader);
+        while (reader.Read())
+            _ = reader.GetValue(0);
+        int fieldCount = reader.FieldCount;
+        AssertCellAccessorsRequireRow(reader);
+        Assert.That(reader.GetColumnWidth(0), Is.GreaterThanOrEqualTo(0));
+        Assert.That(reader.Read(), Is.False);
+        Assert.That(reader.FieldCount, Is.EqualTo(fieldCount));
+        AssertCellAccessorsRequireRow(reader);
+        reader.Reset();
+        AssertCellAccessorsRequireRow(reader);
+        Assert.That(reader.Read(), Is.True);
+        Assert.That(reader.GetString(0), Is.EqualTo("col1"));
+        reader.Close();
+        AssertCellAccessorsRequireRow(reader);
     }
 
     [Test]
@@ -472,13 +489,7 @@ public abstract class ExcelTestBase
         Assert.That(reader.GetColumnWidth(2), Is.EqualTo(15.140625).Within(0.01));
         Assert.That(reader.GetColumnWidth(3), Is.EqualTo(28.7109375).Within(0.01));
 
-        var expectedException = typeof(ArgumentException);
-        var exception = Assert.Throws(expectedException, () =>
-        {
-            reader.GetColumnWidth(4);
-        });
-
-        Assert.That(exception.Message, Does.StartWith($"Column at index 4 does not exist."));
+        Assert.Throws<IndexOutOfRangeException>(() => reader.GetColumnWidth(4));
     }
 
     [Test]
@@ -1458,6 +1469,62 @@ public abstract class ExcelTestBase
         Assert.That(result, Is.Not.Null);
         Assert.That(result.Tables[0].Rows.Count, Is.EqualTo(9));
         Assert.That(result.Tables[0].Columns.Count, Is.EqualTo(10));
+    }
+
+    internal static void AssertColumnAccessorsRejectInvalidIndex(IExcelDataReader reader)
+    {
+        int[] invalidIndices = [-1, int.MinValue, reader.FieldCount, int.MaxValue];
+        foreach (int i in invalidIndices)
+        {
+            Action[] accessors =
+            [
+                () => _ = reader[i],
+                () => reader.GetValue(i),
+                () => reader.GetString(i),
+                () => reader.GetFieldType(i),
+                () => reader.IsDBNull(i),
+                () => reader.GetNumberFormatString(i),
+                () => reader.GetNumberFormatString(i, CultureInfo.InvariantCulture),
+                () => reader.GetNumberFormatIndex(i),
+                () => reader.GetCellStyle(i),
+                () => reader.GetCellError(i),
+                () => reader.GetComment(i),
+                () => reader.GetHyperlink(i),
+                () => reader.GetColumnWidth(i),
+            ];
+
+            foreach (var accessor in accessors)
+                Assert.Throws<IndexOutOfRangeException>(() => accessor());
+        }
+    }
+
+    internal static void AssertCellAccessorsRequireRow(IExcelDataReader reader)
+    {
+        Action[] accessors =
+        [
+            () => _ = reader[0],
+            () => reader.GetValue(0),
+            () => reader.GetString(0),
+            () => reader.GetFieldType(0),
+            () => reader.IsDBNull(0),
+            () => reader.GetValues(new object[1]),
+            () => reader.GetNumberFormatString(0),
+            () => reader.GetNumberFormatString(0, CultureInfo.InvariantCulture),
+            () => reader.GetNumberFormatIndex(0),
+            () => reader.GetCellStyle(0),
+            () => reader.GetCellError(0),
+            () => reader.GetComment(0),
+            () => reader.GetHyperlink(0),
+        ];
+
+        foreach (var accessor in accessors)
+        {
+            var exception = Assert.Throws<InvalidOperationException>(() => accessor());
+            Assert.That(exception!.Message, Is.EqualTo("No data exists for the row/column."));
+        }
+
+        Assert.Throws<InvalidOperationException>(() => reader.GetComment(-1));
+        Assert.Throws<InvalidOperationException>(() => reader.GetHyperlink(-1));
     }
 
     internal static void AssertResetWorksheetReplaysCurrentResult(IExcelDataReader reader, IExcelDataReader baseline, Stream source)
