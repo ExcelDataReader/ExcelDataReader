@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+
 namespace ExcelDataReader.Core.BinaryFormat;
 
 /// <summary>
@@ -42,13 +44,13 @@ internal sealed class XlsSSTReader
                 if (!ReadHeader(frame, ref offset, end))
                     return;
 
-                _characterCount = BitConverter.ToUInt16(_header, 0);
+                _characterCount = BinaryPrimitives.ReadUInt16LittleEndian(_header);
                 _remainingCharacters = _characterCount;
                 _isMultiByte = (_header[2] & 1) != 0;
                 bool formatted = (_header[2] & 8) != 0;
-                _remainingTail = formatted ? (uint)BitConverter.ToUInt16(_header, 3) * 4 : 0;
+                _remainingTail = formatted ? (uint)BinaryPrimitives.ReadUInt16LittleEndian(_header.AsSpan(3)) * 4 : 0;
                 if ((_header[2] & 4) != 0)
-                    _remainingTail += BitConverter.ToUInt32(_header, formatted ? 5 : 3);
+                    _remainingTail += BinaryPrimitives.ReadUInt32LittleEndian(_header.AsSpan(formatted ? 5 : 3));
 
                 int size = _characterCount * 2;
                 if (CurrentResult.Length < size)

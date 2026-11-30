@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+﻿using System.Buffers.Binary;
+using System.Security.Cryptography;
 
 namespace ExcelDataReader.Core.OfficeCrypto;
 
@@ -16,11 +17,7 @@ internal sealed class StandardEncryptedPackageStream : Stream
         if (bytesRead != header.Length)
             throw new EndOfStreamException("Incomplete encrypted package header.");
 
-#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
-        ulong length = BitConverter.ToUInt64(header);
-#else
-        ulong length = BitConverter.ToUInt64(header, 0);
-#endif
+        ulong length = BinaryPrimitives.ReadUInt64LittleEndian(header);
         if (length > long.MaxValue)
             throw new CryptographicException("Invalid encrypted package length.");
         DecryptedLength = (long)length;

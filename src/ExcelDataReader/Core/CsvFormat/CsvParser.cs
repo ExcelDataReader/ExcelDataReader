@@ -206,7 +206,6 @@ internal sealed class CsvParser
 
     private void ParseRun(bool quoted)
     {
-#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
         var remaining = _chars.AsSpan(_charOffset, _charCount - _charOffset);
         int end;
         if (!quoted)
@@ -221,18 +220,6 @@ internal sealed class CsvParser
         }
 
         int length = end < 0 ? remaining.Length : end;
-#else
-        int end = _charOffset;
-        while (end < _charCount)
-        {
-            char c = _chars[end];
-            if (quoted ? c == _quoteChar || c == _escapeChar : c == _separator || c is '\r' or '\n')
-                break;
-            end++;
-        }
-
-        int length = end - _charOffset;
-#endif
         if (!quoted)
         {
             if (_trimWhiteSpace)
@@ -249,11 +236,7 @@ internal sealed class CsvParser
         }
 
         _valueLength += length;
-#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
-        _value?.Append(remaining[..length]);
-#else
         _value?.Append(_chars, _charOffset, length);
-#endif
 
         // ParseBuffer advances past the final character after ParseChar returns.
         _charOffset += length - 1;

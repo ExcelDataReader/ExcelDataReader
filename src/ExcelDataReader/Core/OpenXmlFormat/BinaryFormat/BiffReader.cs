@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 using ExcelDataReader.Core.BinaryFormat;
 
@@ -17,27 +18,17 @@ internal abstract class BiffReader(Stream stream) : IDisposable
 
     protected static uint GetDWord(byte[] buffer, uint offset)
     {
-        uint result = (uint)buffer[offset + 3] << 24;
-        result += (uint)buffer[offset + 2] << 16;
-        result += (uint)buffer[offset + 1] << 8;
-        result += buffer[offset];
-        return result;
+        return BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(checked((int)offset)));
     }
 
     protected static int GetInt32(byte[] buffer, uint offset)
     {
-        int result = buffer[offset + 3] << 24;
-        result += buffer[offset + 2] << 16;
-        result += buffer[offset + 1] << 8;
-        result += buffer[offset];
-        return result;
+        return BinaryPrimitives.ReadInt32LittleEndian(buffer.AsSpan(checked((int)offset)));
     }
 
     protected static ushort GetWord(byte[] buffer, uint offset)
     {
-        ushort result = (ushort)(buffer[offset + 1] << 8);
-        result += buffer[offset];
-        return result;
+        return BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(checked((int)offset)));
     }
 
     protected static string GetString(byte[] buffer, uint offset, uint length)

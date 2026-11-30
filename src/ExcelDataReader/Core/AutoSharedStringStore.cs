@@ -517,11 +517,7 @@ internal sealed class AutoSharedStringStore : ISharedStringStore
         _index!.Write(_entryBuffer!, 0, DiskEntrySize);
     }
 
-#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
     private void CopyCharacters(Entry entry, Span<char> chars)
-#else
-    private void CopyCharacters(Entry entry, char[] chars)
-#endif
     {
         long end = entry.Offset + (long)entry.Length * 2;
         bool adjacent = entry.Offset == _previousPayloadEnd || end == _previousPayloadOffset;

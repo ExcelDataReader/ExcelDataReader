@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 
 namespace ExcelDataReader.Core.BinaryFormat;
@@ -13,7 +14,7 @@ internal readonly struct XlsBiffFrame(byte[] bytes)
     public BIFFRECORDTYPE Id
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => (BIFFRECORDTYPE)BitConverter.ToUInt16(bytes, 0);
+        get => (BIFFRECORDTYPE)BinaryPrimitives.ReadUInt16LittleEndian(bytes);
     }
 
     public bool IsCell => Id switch
@@ -33,7 +34,7 @@ internal readonly struct XlsBiffFrame(byte[] bytes)
     public ushort RecordSize
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => BitConverter.ToUInt16(bytes, 2);
+        get => BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(2));
     }
 
     public ushort RowIndex
@@ -128,7 +129,7 @@ internal readonly struct XlsBiffFrame(byte[] bytes)
     public ushort ReadUInt16At(int offset)
     {
         EnsureRange(offset, sizeof(ushort));
-        return BitConverter.ToUInt16(bytes, offset);
+        return BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(offset));
     }
 
     public void EnsureRange(int offset, int count)
@@ -164,12 +165,12 @@ internal readonly struct XlsBiffFrame(byte[] bytes)
     private uint ReadUInt32At(int offset)
     {
         EnsureRange(offset, sizeof(uint));
-        return BitConverter.ToUInt32(bytes, offset);
+        return BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset));
     }
 
     private double ReadDoubleAt(int offset)
     {
         EnsureRange(offset, sizeof(double));
-        return BitConverter.ToDouble(bytes, offset);
+        return BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64LittleEndian(bytes.AsSpan(offset)));
     }
 }

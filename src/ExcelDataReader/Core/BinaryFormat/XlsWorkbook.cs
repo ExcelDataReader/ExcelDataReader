@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 using ExcelDataReader.Core.NumberFormat;
 using ExcelDataReader.Core.OfficeCrypto;
@@ -89,28 +90,17 @@ internal sealed class XlsWorkbook : CommonWorkbook, IWorkbook<XlsWorksheet>, IXl
 
     private bool HasSharedStrings { get; set; }
     
-#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
     public static bool IsRawBiffStream(ReadOnlySpan<byte> bytes)
-#else
-    public static bool IsRawBiffStream(byte[] bytes)
-#endif
     {
         if (bytes.Length < 8)
         {
             throw new ArgumentException("Needs at least 8 bytes to probe", nameof(bytes));
         }
 
-#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
-        ushort rid = BitConverter.ToUInt16(bytes);
-        ushort size = BitConverter.ToUInt16(bytes[2..]);
-        ushort bofVersion = BitConverter.ToUInt16(bytes[4..]);
-        ushort type = BitConverter.ToUInt16(bytes[6..]);
-#else
-        ushort rid = BitConverter.ToUInt16(bytes, 0);
-        ushort size = BitConverter.ToUInt16(bytes, 2);
-        ushort bofVersion = BitConverter.ToUInt16(bytes, 4);
-        ushort type = BitConverter.ToUInt16(bytes, 6);
-#endif
+        ushort rid = BinaryPrimitives.ReadUInt16LittleEndian(bytes);
+        ushort size = BinaryPrimitives.ReadUInt16LittleEndian(bytes[2..]);
+        ushort bofVersion = BinaryPrimitives.ReadUInt16LittleEndian(bytes[4..]);
+        ushort type = BinaryPrimitives.ReadUInt16LittleEndian(bytes[6..]);
 
         switch (rid)
         {
@@ -127,7 +117,7 @@ internal sealed class XlsWorkbook : CommonWorkbook, IWorkbook<XlsWorksheet>, IXl
                 if (type != 0x10 && type != 0x20 && type != 0x40 && type != 0x0100)
                     return false;
                 /* removed this additional check to keep the probe at 8 bytes
-                ushort notUsed = BitConverter.ToUInt16(bytes, 8);
+                ushort notUsed = BinaryPrimitives.ReadUInt16LittleEndian(bytes[8..]);
                 if (notUsed != 0x00)
                     return false;*/
                 return true;
@@ -139,7 +129,7 @@ internal sealed class XlsWorkbook : CommonWorkbook, IWorkbook<XlsWorksheet>, IXl
                 if (type != 0x5 && type != 0x6 && type != 0x10 && type != 0x20 && type != 0x40 && type != 0x0100)
                     return false;
                 /* removed this additional check to keep the probe at 8 bytes
-                ushort identifier = BitConverter.ToUInt16(bytes, 10);
+                ushort identifier = BinaryPrimitives.ReadUInt16LittleEndian(bytes[10..]);
                 if (identifier == 0)
                     return false;*/
                 return true;

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Security.Cryptography;
 using ExcelDataReader.Core.OfficeCrypto;
@@ -145,8 +146,8 @@ internal sealed class XlsBiffStream : IDisposable
     {
         offset = Position;
         ReadFromReadAhead(_headerBuffer, 0, 4);
-        id = (BIFFRECORDTYPE)BitConverter.ToUInt16(_headerBuffer, 0);
-        size = BitConverter.ToUInt16(_headerBuffer, 2);
+        id = (BIFFRECORDTYPE)BinaryPrimitives.ReadUInt16LittleEndian(_headerBuffer);
+        size = BinaryPrimitives.ReadUInt16LittleEndian(_headerBuffer.AsSpan(2));
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]

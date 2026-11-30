@@ -1,4 +1,5 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 
 namespace ExcelDataReader.Core.OfficeCrypto;
@@ -14,14 +15,14 @@ internal sealed class StandardEncryption : EncryptionInfo
 
     public StandardEncryption(byte[] bytes)
     {
-        Flags = (EncryptionHeaderFlags)BitConverter.ToUInt32(bytes, 4);
+        Flags = (EncryptionHeaderFlags)BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(4));
 
-        var headerSize = BitConverter.ToInt32(bytes, 8);
+        var headerSize = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(8));
 
         // Using ProviderType and KeySize instead
-        var cipher = (StandardCipher)BitConverter.ToUInt32(bytes, 20);
+        var cipher = (StandardCipher)BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(20));
 
-        var hashAlgorithm = (StandardHash)BitConverter.ToUInt32(bytes, 24);
+        var hashAlgorithm = (StandardHash)BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(24));
 
         if ((Flags & EncryptionHeaderFlags.External) == 0)
         {
@@ -36,15 +37,15 @@ internal sealed class StandardEncryption : EncryptionInfo
 
         // ECMA-376: 0x00000080 (AES-128), 0x000000C0 (AES-192), or 0x00000100 (AES-256).
         // RC4: 0x00000028 – 0x00000080 (inclusive), 8-bits increments
-        KeySize = BitConverter.ToInt32(bytes, 28);
+        KeySize = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(28));
 
         // Don't use this; is implementation-specific
-        // var providerType = BitConverter.ToUInt32(bytes, 32);
+        // var providerType = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(32));
 
         // skip two reserved dwords
         CSPName = System.Text.Encoding.Unicode.GetString(bytes, 44, headerSize - 44 + 12); // +12 because we start counting from the offset after HeaderSize
 
-        var saltSize = BitConverter.ToInt32(bytes, 12 + headerSize);
+        var saltSize = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(12 + headerSize));
 
         SaltValue = new byte[saltSize];
         Array.Copy(bytes, 12 + headerSize + 4, SaltValue, 0, saltSize);
@@ -54,7 +55,7 @@ internal sealed class StandardEncryption : EncryptionInfo
 
         // An unsigned integer that specifies the number of bytes needed to
         // contain the hash of the data used to generate the EncryptedVerifier field.
-        VerifierHashBytesNeeded = BitConverter.ToInt32(bytes, 12 + headerSize + 4 + saltSize + 16);
+        VerifierHashBytesNeeded = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(12 + headerSize + 4 + saltSize + 16));
 
         // If the encryption algorithm is RC4, the length MUST be 20 bytes. If the encryption algorithm is AES, the length MUST be 32 bytes
         var verifierHashSize = ((Flags & EncryptionHeaderFlags.AES) != 0) ? 32 : 20;

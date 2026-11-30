@@ -89,11 +89,7 @@ internal static class Helpers
 #endif
     }
 
-#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
     private static void WriteEscapeChars(string input, int index, Span<char> destination)
-#else
-    private static void WriteEscapeChars(string input, int index, char[] destination)
-#endif
     {
         int start = 0;
         int written = 0;
@@ -102,11 +98,7 @@ internal static class Helpers
             bool valid = TryReadEscape(input, index, out char value);
             if (valid)
             {
-#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
                 input.AsSpan(start, index - start).CopyTo(destination[written..]);
-#else
-                input.CopyTo(start, destination, written, index - start);
-#endif
                 written += index - start;
                 destination[written++] = value;
                 start = index + 7;
@@ -115,11 +107,7 @@ internal static class Helpers
             index = input.IndexOf("_x", index + (valid ? 7 : 2), StringComparison.Ordinal);
         }
 
-#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
         input.AsSpan(start).CopyTo(destination[written..]);
-#else
-        input.CopyTo(start, destination, written, input.Length - start);
-#endif
     }
 
     private static bool TryReadEscape(string input, int index, out char value)

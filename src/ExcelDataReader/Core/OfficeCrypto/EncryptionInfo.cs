@@ -1,4 +1,5 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 
 namespace ExcelDataReader.Core.OfficeCrypto;
@@ -24,9 +25,8 @@ internal abstract class EncryptionInfo
 
     public static EncryptionInfo Create(byte[] bytes)
     {
-        // TODO Does this work on a big endian system?
-        var versionMajor = BitConverter.ToUInt16(bytes, 0);
-        var versionMinor = BitConverter.ToUInt16(bytes, 2);
+        var versionMajor = BinaryPrimitives.ReadUInt16LittleEndian(bytes);
+        var versionMinor = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(2));
 
         if (versionMajor == 1 && versionMinor == 1)
         {

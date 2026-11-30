@@ -1,4 +1,6 @@
-﻿namespace ExcelDataReader.Core.OfficeCrypto;
+﻿using System.Buffers.Binary;
+
+namespace ExcelDataReader.Core.OfficeCrypto;
 
 /// <summary>
 /// A seekable stream for reading an EncryptedPackage blob using OpenXml Agile Encryption. 
@@ -22,7 +24,7 @@ internal sealed class AgileEncryptedPackageStream : Stream
 
         if (Stream.ReadAtLeast(SegmentBytes, 0, 8, 8, throwOnEndOfStream: false) != 8)
             throw new EndOfStreamException("Incomplete encrypted package header.");
-        DecryptedLength = BitConverter.ToInt64(SegmentBytes, 0);
+        DecryptedLength = BinaryPrimitives.ReadInt64LittleEndian(SegmentBytes);
         if (DecryptedLength < 0)
             throw new System.Security.Cryptography.CryptographicException("Invalid encrypted package length.");
         if (DecryptedLength > 0)

@@ -1,7 +1,5 @@
-﻿using System.Text;
-#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
 using System.Buffers.Binary;
-#endif
+using System.Text;
 using ExcelDataReader.Exceptions;
 
 namespace ExcelDataReader.Core.CompoundFormat;
@@ -65,17 +63,10 @@ internal sealed class CompoundDocument
         return chain;
     }
 
-#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
     internal static bool IsCompoundDocument(ReadOnlySpan<byte> probe)
     {
-        return BitConverter.ToUInt64(probe) == 0xE11AB1A1E011CFD0;
+        return BinaryPrimitives.ReadUInt64LittleEndian(probe) == 0xE11AB1A1E011CFD0;
     }
-#else
-    internal static bool IsCompoundDocument(byte[] probe)
-    {
-        return BitConverter.ToUInt64(probe, 0) == 0xE11AB1A1E011CFD0;
-    }
-#endif
 
 #if NETSTANDARD2_1_OR_GREATER || NET5_0_OR_GREATER
     // params ReadOnlySpan<T> avoids the implicit array allocation on modern runtimes.
@@ -250,7 +241,7 @@ internal sealed class CompoundDocument
             throw new EndOfStreamException();
 
         var result = new CompoundDirectoryEntry();
-        var nameLength = BitConverter.ToUInt16(buffer, 64);
+        var nameLength = BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(64));
 
         if (nameLength > 0)
         {
@@ -260,13 +251,13 @@ internal sealed class CompoundDocument
 
         result.EntryType = (STGTY)buffer[66];
         result.EntryColor = (DECOLOR)buffer[67];
-        result.LeftSiblingSid = BitConverter.ToUInt32(buffer, 68);
-        result.RightSiblingSid = BitConverter.ToUInt32(buffer, 72);
-        result.ChildSid = BitConverter.ToUInt32(buffer, 76);
+        result.LeftSiblingSid = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(68));
+        result.RightSiblingSid = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(72));
+        result.ChildSid = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(76));
         result.ClassId = new Guid(
-            BitConverter.ToInt32(buffer, 80),
-            BitConverter.ToInt16(buffer, 84),
-            BitConverter.ToInt16(buffer, 86),
+            BinaryPrimitives.ReadInt32LittleEndian(buffer.AsSpan(80)),
+            BinaryPrimitives.ReadInt16LittleEndian(buffer.AsSpan(84)),
+            BinaryPrimitives.ReadInt16LittleEndian(buffer.AsSpan(86)),
             buffer[88],
             buffer[89],
             buffer[90],
@@ -275,13 +266,13 @@ internal sealed class CompoundDocument
             buffer[93],
             buffer[94],
             buffer[95]);
-        result.UserFlags = BitConverter.ToUInt32(buffer, 96);
-        result.CreationTime = ReadFileTime(BitConverter.ToInt64(buffer, 100));
-        result.LastWriteTime = ReadFileTime(BitConverter.ToInt64(buffer, 108));
-        result.StreamFirstSector = BitConverter.ToUInt32(buffer, 116);
+        result.UserFlags = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(96));
+        result.CreationTime = ReadFileTime(BinaryPrimitives.ReadInt64LittleEndian(buffer.AsSpan(100)));
+        result.LastWriteTime = ReadFileTime(BinaryPrimitives.ReadInt64LittleEndian(buffer.AsSpan(108)));
+        result.StreamFirstSector = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(116));
         result.StreamSize = Header.DllVersion == 4
-            ? BitConverter.ToUInt64(buffer, 120)
-            : BitConverter.ToUInt32(buffer, 120);
+            ? BinaryPrimitives.ReadUInt64LittleEndian(buffer.AsSpan(120))
+            : BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(120));
         result.IsEntryMiniStream = result.StreamSize < Header.MiniStreamCutoff;
         return result;
     }
