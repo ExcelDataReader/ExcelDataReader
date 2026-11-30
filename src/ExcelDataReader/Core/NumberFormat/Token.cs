@@ -29,7 +29,7 @@ internal readonly record struct Token(int Start, int Length)
         {
             'y' or 'Y' or 'm' or 'M' or 'd' or 'D' or 's' or 'S' or 'h' or 'H' => true,
             'g' or 'G' => !IsGeneral(source),
-            'a' or 'A' => EqualsIgnoreCase(source, "am/pm") || EqualsIgnoreCase(source, "a/p"),
+            'a' or 'A' => EqualsIgnoreCase(source, "am/pm") || EqualsIgnoreCase(source, "a/p") || IsDayOfWeek(source),
             '[' => IsDurationPart(source),
             _ => false,
         };
@@ -41,6 +41,19 @@ internal readonly record struct Token(int Start, int Length)
     public bool IsDigit09(string source) => Length == 1 && char.IsAsciiDigit(source[Start]);
 
     public bool IsDigit19(string source) => Length == 1 && source[Start] is >= '1' and <= '9';
+
+    private bool IsDayOfWeek(string source)
+    {
+        if (Length < 3)
+            return false;
+        for (int i = Start; i < Start + Length; i++)
+        {
+            if (source[i] is not ('a' or 'A'))
+                return false;
+        }
+
+        return true;
+    }
 
     private bool EqualsIgnoreCase(string source, string value) => Length == value.Length && StartsWithIgnoreCase(source, value);
 
