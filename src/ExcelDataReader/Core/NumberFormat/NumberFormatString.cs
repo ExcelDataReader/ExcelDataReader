@@ -104,10 +104,7 @@ public class NumberFormatString
         IsDateTimeFormat = isDateTimeFormat;
         IsTimeSpanFormat = isTimeSpanFormat;
 
-        Tokenizer tokenizer = new(formatString);
-        var tokens = new List<Token>();
-        var section = Parser.ParseSection(tokenizer, tokens, out _, out _, out _);
-        var type = isDateTimeFormat ? SectionType.Date : isTimeSpanFormat ? SectionType.Duration : section ?? SectionType.Number;
+        var type = isDateTimeFormat ? SectionType.Date : isTimeSpanFormat ? SectionType.Duration : SectionType.Number;
         _sections.Add(new NumberFormatSection(type, null));
     }
 

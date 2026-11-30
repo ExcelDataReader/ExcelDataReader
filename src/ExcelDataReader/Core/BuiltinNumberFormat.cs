@@ -111,40 +111,46 @@ internal static class BuiltinNumberFormat
     {
         var dtf = DateTimeFormatInfo.GetInstance(provider);
 
-        if (numFmtId == 14)
-            return new NumberFormatString(DatePatternToExcel(dtf.ShortDatePattern), isDateTimeFormat: true, isTimeSpanFormat: false);
-
-        if (numFmtId == 15 || numFmtId == 16 || numFmtId == 17)
+        switch (numFmtId)
         {
-            var sep = EscapeExcelLiteral(dtf.DateSeparator);
-            var s = numFmtId switch
-            {
-                15 => $"d{sep}mmm{sep}yy",
-                16 => $"d{sep}mmm",
-                _ => $"mmm{sep}yy",
-            };
-            return new NumberFormatString(s, isDateTimeFormat: true, isTimeSpanFormat: false);
-        }
-
-        if (numFmtId == 20)
-        {
-            var pattern = TimePatternToExcel(dtf.ShortTimePattern);
-            if (!pattern.Contains("AM/PM") && !pattern.Contains("A/P"))
-                return new NumberFormatString(pattern, isDateTimeFormat: true, isTimeSpanFormat: false);
-        }
-
-        if (numFmtId == 21)
-        {
-            var pattern = TimePatternToExcel(dtf.LongTimePattern);
-            if (!pattern.Contains("AM/PM") && !pattern.Contains("A/P"))
-                return new NumberFormatString(pattern, isDateTimeFormat: true, isTimeSpanFormat: false);
-        }
-
-        if (numFmtId == 22)
-        {
-            var date = DatePatternToExcel(dtf.ShortDatePattern);
-            var time = TimePatternToExcel(dtf.ShortTimePattern);
-            return new NumberFormatString($"{date} {time}", isDateTimeFormat: true, isTimeSpanFormat: false);
+            case 14:
+                return new NumberFormatString(DatePatternToExcel(dtf.ShortDatePattern), isDateTimeFormat: true, isTimeSpanFormat: false);
+            case 15:
+            case 16:
+            case 17:
+                {
+                    var sep = EscapeExcelLiteral(dtf.DateSeparator);
+                    var s = numFmtId switch
+                    {
+                        15 => $"d{sep}mmm{sep}yy",
+                        16 => $"d{sep}mmm",
+                        _ => $"mmm{sep}yy",
+                    };
+                    return new NumberFormatString(s, isDateTimeFormat: true, isTimeSpanFormat: false);
+                }
+            
+            case 20:
+                {
+                    var pattern = TimePatternToExcel(dtf.ShortTimePattern);
+                    if (!pattern.Contains("AM/PM") && !pattern.Contains("A/P"))
+                        return new NumberFormatString(pattern, isDateTimeFormat: true, isTimeSpanFormat: false);
+                    break;
+                }
+            
+            case 21:
+                {
+                    var pattern = TimePatternToExcel(dtf.LongTimePattern);
+                    if (!pattern.Contains("AM/PM") && !pattern.Contains("A/P"))
+                        return new NumberFormatString(pattern, isDateTimeFormat: true, isTimeSpanFormat: false);
+                    break;
+                }
+            
+            case 22:
+                {
+                    var date = DatePatternToExcel(dtf.ShortDatePattern);
+                    var time = TimePatternToExcel(dtf.ShortTimePattern);
+                    return new NumberFormatString($"{date} {time}", isDateTimeFormat: true, isTimeSpanFormat: false);
+                }
         }
 
         return (uint)numFmtId < (uint)Formats.Length ? Formats[numFmtId] : null;
@@ -180,25 +186,27 @@ internal static class BuiltinNumberFormat
         for (int i = 0; i < dotNetPattern.Length; i++)
         {
             char c = dotNetPattern[i];
-            if (c == '\'')
+            switch (c)
             {
-                sb.Append('"');
-                i++;
-                while (i < dotNetPattern.Length && dotNetPattern[i] != '\'')
-                    sb.Append(dotNetPattern[i++]);
-                sb.Append('"');
-            }
-            else if (c == '\\' && i + 1 < dotNetPattern.Length)
-            {
-                sb.Append('"').Append(dotNetPattern[++i]).Append('"');
-            }
-            else if (c == 'M')
-            {
-                sb.Append('m');
-            }
-            else
-            {
-                sb.Append(c);
+                case '\'':
+                    {
+                        sb.Append('"');
+                        i++;
+                        while (i < dotNetPattern.Length && dotNetPattern[i] != '\'')
+                            sb.Append(dotNetPattern[i++]);
+                        sb.Append('"');
+                        break;
+                    }
+
+                case '\\' when i + 1 < dotNetPattern.Length:
+                    sb.Append('"').Append(dotNetPattern[++i]).Append('"');
+                    break;
+                case 'M':
+                    sb.Append('m');
+                    break;
+                default:
+                    sb.Append(c);
+                    break;
             }
         }
 
@@ -215,34 +223,34 @@ internal static class BuiltinNumberFormat
         for (int i = 0; i < dotNetPattern.Length; i++)
         {
             char c = dotNetPattern[i];
-            if (c == '\'')
+            switch (c)
             {
-                sb.Append('"');
-                i++;
-                while (i < dotNetPattern.Length && dotNetPattern[i] != '\'')
-                    sb.Append(dotNetPattern[i++]);
-                sb.Append('"');
-            }
-            else if (c == '\\' && i + 1 < dotNetPattern.Length)
-            {
-                sb.Append('"').Append(dotNetPattern[++i]).Append('"');
-            }
-            else if (c == 'H')
-            {
-                sb.Append('h');
-            }
-            else if (c == 't' && i + 1 < dotNetPattern.Length && dotNetPattern[i + 1] == 't')
-            {
-                sb.Append("AM/PM");
-                i++;
-            }
-            else if (c == 't')
-            {
-                sb.Append("A/P");
-            }
-            else
-            {
-                sb.Append(c);
+                case '\'':
+                    {
+                        sb.Append('"');
+                        i++;
+                        while (i < dotNetPattern.Length && dotNetPattern[i] != '\'')
+                            sb.Append(dotNetPattern[i++]);
+                        sb.Append('"');
+                        break;
+                    }
+                
+                case '\\' when i + 1 < dotNetPattern.Length:
+                    sb.Append('"').Append(dotNetPattern[++i]).Append('"');
+                    break;
+                case 'H':
+                    sb.Append('h');
+                    break;
+                case 't' when i + 1 < dotNetPattern.Length && dotNetPattern[i + 1] == 't':
+                    sb.Append("AM/PM");
+                    i++;
+                    break;
+                case 't':
+                    sb.Append("A/P");
+                    break;
+                default:
+                    sb.Append(c);
+                    break;
             }
         }
 
