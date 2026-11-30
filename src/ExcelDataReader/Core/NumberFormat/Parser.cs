@@ -142,7 +142,7 @@ internal static class Parser
             '[' => reader.ReadEnclosed('[', ']'),
             'e' or 'E' => reader.ReadString("e+", true) || reader.ReadString("e-", true),
             'g' or 'G' => reader.ReadString("General", true) || reader.ReadOneOrMore(c),
-            'a' or 'A' => reader.ReadString("am/pm", true) || reader.ReadString("a/p", true),
+            'a' or 'A' => reader.ReadString("am/pm", true) || reader.ReadString("a/p", true) || ReadDayOfWeek(reader),
             'y' or 'Y' or 'm' or 'M' or 'd' or 'D' or 'h' or 'H' or 's' or 'S' => reader.ReadOneOrMore(c),
             _ => reader.ReadOneOf("#?,!&%+-$\u20AC\u00A30123456789{}():;/.@ "),
         };
@@ -163,6 +163,20 @@ internal static class Parser
 
         token = default;
         return false;
+    }
+
+    private static bool ReadDayOfWeek(Tokenizer reader)
+    {
+        // aaa and aaaa are the abbreviated and full day of the week; a single a or aa is not a date code.
+        int length = 0;
+        while (reader.Peek(length) is 'a' or 'A')
+            length++;
+
+        if (length < 3)
+            return false;
+
+        reader.Advance(length);
+        return true;
     }
 
     private static bool ReadLiteral(Tokenizer reader)
