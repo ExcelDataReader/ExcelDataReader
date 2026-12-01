@@ -143,7 +143,7 @@ internal static class Parser
             'e' or 'E' => reader.ReadString("e+", true) || reader.ReadString("e-", true),
             'g' or 'G' => reader.ReadString("General", true) || reader.ReadOneOrMore(c),
             'a' or 'A' => reader.ReadString("am/pm", true) || reader.ReadString("a/p", true) || ReadDayOfWeek(reader),
-            'y' or 'Y' or 'm' or 'M' or 'd' or 'D' or 'h' or 'H' or 's' or 'S' => reader.ReadOneOrMore(c),
+            'y' or 'Y' or 'm' or 'M' or 'd' or 'D' or 'h' or 'H' or 's' or 'S' or 'b' or 'B' => reader.ReadOneOrMore(c),
             _ => reader.ReadOneOf("#?,!&%+-$\u20AC\u00A30123456789{}():;/.@ "),
         };
 

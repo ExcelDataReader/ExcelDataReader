@@ -34,4 +34,21 @@ public abstract class ExcelWorkbookTestBase : ExcelTestBase
         Assert.That(reader.Read(), Is.True);
         Assert.That(reader.GetValue(0), Is.EqualTo(new DateTime(2021, 1, 15)));
     }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void BuddhistEraYearFormatsAreDates(bool singlePass)
+    {
+        // Formats: bbbb, bb, b (saved as bb), BBBB (saved as bbbb), bbbb/mm/dd, "Year "bbbb, [$-41E]bbbb/mm/dd, 0\b, 0"b"
+        using var reader = OpenReader(OpenFixtureStream("BuddhistEraYear"), new ExcelReaderConfiguration { SinglePassMode = singlePass });
+        var date = new DateTime(2024, 1, 15, 6, 0, 0);
+        object[] expected = [date, date, date, date, date, date, date, 45306.25, 45306.25];
+        foreach (var value in expected)
+        {
+            Assert.That(reader.Read(), Is.True);
+            Assert.That(reader.GetValue(0), Is.EqualTo(value));
+        }
+
+        Assert.That(reader.Read(), Is.False);
+    }
 }

@@ -33,6 +33,8 @@ public class FormatReaderTest
     [TestCase("aaa", true)]
     [TestCase("AAAA", true)]
     [TestCase("aa", false)]
+    [TestCase("bbbb", true)]
+    [TestCase("BB", true)]
     [TestCase("[Hanything]", true)]
     [TestCase("[Red]", false)]
     public void DateTokensMatchAsciiCaseOnly(string source, bool expected)
@@ -132,6 +134,14 @@ public class FormatReaderTest
     [TestCase("[$-411]aaa", true, true, false)]
     [TestCase("aaaaa", true, true, false)]
     [TestCase("aa", false, false, false)]
+    [TestCase("bbbb", true, true, false)]
+    [TestCase("bb", true, true, false)]
+    [TestCase("BBBB", true, true, false)]
+    [TestCase("\"Year \"bbbb", true, true, false)]
+    [TestCase("bbbb/mm/dd", true, true, false)]
+    [TestCase("0\\b", true, false, false)]
+    [TestCase("0\"b\"", true, false, false)]
+    [TestCase("[Blue]0", true, false, false)]
     public void FormatClassification_PreservesEndOfInputAndSections(string text, bool valid, bool date, bool duration)
     {
         var format = new NumberFormatString(text);
