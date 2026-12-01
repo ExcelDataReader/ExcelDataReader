@@ -9,9 +9,13 @@ namespace ExcelDataReader;
 public interface IExcelDataReader : IDataReader
 {
     /// <summary>
-    /// Gets the workbook's descriptive properties, loaded when the reader is opened.
+    /// Gets the workbook's descriptive properties. Deferred properties are loaded on first access
+    /// while the reader is open.
     /// Missing or unsupported properties are null. CSV and raw BIFF have no document properties.
     /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// A deferred property value has not been accessed before the reader was closed.
+    /// </exception>
     DocumentProperties DocumentProperties { get; }
 
     /// <summary>

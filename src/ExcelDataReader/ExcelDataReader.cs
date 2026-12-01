@@ -28,6 +28,9 @@ internal abstract class ExcelDataReader<TWorkbook, TWorksheet> : IExcelDataReade
     private bool _commentsLoaded;
     private HyperlinkStore? _hyperlinks;
     private bool _hyperlinksLoaded;
+    private DocumentProperties _documentProperties = DocumentProperties.Empty;
+    private Func<DocumentProperties>? _documentPropertiesLoader;
+    private bool _documentPropertiesLoaded = true;
 
     ~ExcelDataReader()
     {
@@ -42,7 +45,31 @@ internal abstract class ExcelDataReader<TWorkbook, TWorksheet> : IExcelDataReade
 
     public virtual string? CsvSeparator => null;
 
-    public DocumentProperties DocumentProperties { get; protected set; } = DocumentProperties.Empty;
+    public DocumentProperties DocumentProperties
+    {
+        get
+        {
+            if (_documentPropertiesLoaded)
+                return _documentProperties;
+
+            if (IsClosed)
+                throw new InvalidOperationException("Document properties were not loaded before the reader was closed.");
+
+            var loader = _documentPropertiesLoader
+                ?? throw new InvalidOperationException("No document properties loader is available.");
+            _documentProperties = loader();
+            _documentPropertiesLoader = null;
+            _documentPropertiesLoaded = true;
+            return _documentProperties;
+        }
+
+        protected set
+        {
+            _documentProperties = value;
+            _documentPropertiesLoader = null;
+            _documentPropertiesLoaded = true;
+        }
+    }
 
     public int ActiveSheet => GetWorkbook().ActiveSheet;
 
@@ -299,6 +326,7 @@ internal abstract class ExcelDataReader<TWorkbook, TWorksheet> : IExcelDataReade
         }
         finally
         {
+            _documentPropertiesLoader = null;
             Workbook = default;
             IsClosed = true;
         }
@@ -378,6 +406,12 @@ internal abstract class ExcelDataReader<TWorkbook, TWorksheet> : IExcelDataReade
         Dispose(true);
 
         GC.SuppressFinalize(this);
+    }
+
+    protected void SetDocumentPropertiesLoader(Func<DocumentProperties> loader)
+    {
+        _documentPropertiesLoader = loader;
+        _documentPropertiesLoaded = false;
     }
 
     private void Dispose(bool disposing)

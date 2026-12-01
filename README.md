@@ -113,7 +113,7 @@ The `AsDataSet()` extension method is a convenient helper for quickly getting th
 | `CsvSeparator` | returns the selected CSV delimiter, including multi-character delimiters. Available immediately after `CreateCsvReader()`; returns `null` for non-CSV formats, disabled separator detection, or no selected result. |
 | `GetComment()` | returns an immutable comment for a cell in the current row, or `null` if none is supported. Loaded lazily; see [Cell comments](#cell-comments). |
 | `GetHyperlink()` | returns an immutable explicit hyperlink for a cell in the current row, or `null` if none is supported. Loaded lazily; see [Hyperlinks](#hyperlinks). |
-| `DocumentProperties` | returns immutable workbook document properties populated during open. See [Document properties](#document-properties). |
+| `DocumentProperties` | returns immutable workbook document properties, loaded on first access for XLS, XLSX, and XLSB. See [Document properties](#document-properties). |
 | The typed `Get*()` methods                                                              | throw `InvalidCastException` unless the types match exactly.                                                                                                                                                            |
 
 Supported value and cell-metadata accessors require a current row and throw `InvalidOperationException` before the first successful `Read()` or after it returns `false`. With a current row, they throw `IndexOutOfRangeException` when the index is negative or at least `FieldCount`. `GetColumnWidth()` uses the same bounds but does not require a current row.
@@ -176,8 +176,12 @@ var result = reader.AsDataSet(new ExcelDataSetConfiguration()
 
 `reader.DocumentProperties` exposes the workbook's `Title`, `Subject`, `Author`,
 `Keywords`, `Description`, `LastModifiedBy`, `Created`, `Modified` and
-`LastPrinted`. The immutable object is populated during open, independently of
-the selected worksheet and `SinglePassMode`. Dates are returned as UTC
+`LastPrinted`. For XLS, XLSX and XLSB, the immutable object is loaded on first
+access while the reader is open, independently of the selected worksheet and
+`SinglePassMode`. Values loaded before closing remain available afterward; if
+the properties were not accessed before closing, accessing them throws
+`InvalidOperationException`. SpreadsheetML properties are read during its
+workbook XML scan and remain available after close. Dates are returned as UTC
 `DateTime` values; absent or unsupported properties are `null`.
 
 XLS, XLSX, XLSB and SpreadsheetML are supported. CSV and raw BIFF streams have

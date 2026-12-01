@@ -39,6 +39,21 @@ public sealed class DocumentPropertiesTests
         Assert.That(reader.GetDouble(1), Is.EqualTo(42));
     }
 
+    [TestCase("xls")]
+    [TestCase("xlsx")]
+    [TestCase("xlsb")]
+    public void UnaccessedPropertiesCannotBeLoadedAfterClose(string format)
+    {
+        using var source = Configuration.GetTestWorkbook("DocumentProperties." + format);
+        using var reader = ExcelReaderFactory.CreateReader(source);
+
+        Assert.That(reader.Read(), Is.True);
+        Assert.That(reader.GetDouble(1), Is.EqualTo(42));
+        reader.Close();
+
+        Assert.Throws<InvalidOperationException>(() => _ = reader.DocumentProperties);
+    }
+
     [TestCase(1252, false)]
     [TestCase(1251, false)]
     [TestCase(1200, false)]
@@ -233,6 +248,22 @@ public sealed class DocumentPropertiesTests
         Assert.That(reader.DocumentProperties.Modified, Is.Null);
         Assert.That(reader.Read(), Is.True);
         Assert.That(reader.GetDouble(0), Is.EqualTo(42));
+    }
+
+    [Test]
+    public void SpreadsheetXmlPropertiesRemainAvailableAfterClose()
+    {
+        const string xml = """
+            <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet">
+              <DocumentProperties xmlns="urn:schemas-microsoft-com:office:office"><Author>Fixture Author</Author></DocumentProperties>
+              <Worksheet Name="Data"><Table><Row><Cell><Data Type="Number">42</Data></Cell></Row></Table></Worksheet>
+            </Workbook>
+            """;
+        using var reader = ExcelReaderFactory.CreateReader(new MemoryStream(Encoding.UTF8.GetBytes(xml)));
+
+        reader.Close();
+
+        Assert.That(reader.DocumentProperties.Author, Is.EqualTo("Fixture Author"));
     }
 
     [Test]

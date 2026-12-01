@@ -219,7 +219,7 @@ public static class ExcelReaderFactory
     {
         try
         {
-            return new ExcelBinaryReader(stream, configuration, CompoundDocumentPropertiesReader.Load(document, fileStream));
+            return new ExcelBinaryReader(stream, configuration, () => CompoundDocumentPropertiesReader.Load(document, fileStream));
         }
         catch (Exception error)
         {

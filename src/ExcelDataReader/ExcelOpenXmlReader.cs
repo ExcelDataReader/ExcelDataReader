@@ -7,11 +7,12 @@ internal sealed class ExcelOpenXmlReader : ExcelDataReader<XlsxWorkbook, XlsxWor
 {
     public ExcelOpenXmlReader(Stream stream, ExcelReaderConfiguration configuration)
     {
-        Document = new(stream);
+        var document = new ZipWorker(stream);
+        Document = document;
         try
         {
-            DocumentProperties = Document.LoadDocumentProperties();
-            Workbook = new XlsxWorkbook(Document, configuration);
+            SetDocumentPropertiesLoader(document.LoadDocumentProperties);
+            Workbook = new XlsxWorkbook(document, configuration);
             Workbook.SinglePassMode = configuration.SinglePassMode;
             SinglePassMode = configuration.SinglePassMode;
 
