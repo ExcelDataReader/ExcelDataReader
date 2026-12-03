@@ -12,18 +12,18 @@ internal sealed class BiffSharedStringsReader(Stream stream) : BiffReader(stream
     {
         _ = store ?? throw new ArgumentNullException(nameof(store));
 
-        while (TryReadFrame(out var buffer, out var recordId, out var recordLength))
+        while (TryReadFrame(out var frame))
         {
-            if (recordId != StringItem)
+            if (frame.Id != StringItem)
                 continue;
 
             // Flags byte, character count and UTF-16 text; trailing rich text and phonetic data are ignored.
-            if (recordLength < 1 + 4)
+            if (frame.Length < 1 + 4)
                 ThrowHelper.ThrowBiffStringSize();
-            uint length = GetDWord(buffer, 1);
-            if (length > (recordLength - (1 + 4)) / 2)
+            uint length = frame.ReadUInt32(1);
+            if (length > (frame.Length - (1 + 4)) / 2)
                 ThrowHelper.ThrowBiffStringSize();
-            AddString(store, buffer, 1 + 4, (int)length);
+            AddString(store, frame.Bytes, frame.Offset + 1 + 4, (int)length);
         }
     }
 

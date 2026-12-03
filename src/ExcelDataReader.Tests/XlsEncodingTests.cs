@@ -61,7 +61,7 @@ public class XlsEncodingTests
         record[0] = 0x31;
         record[2] = 13;
         record[16] = charset;
-        var font = new XlsFontInfo(new XlsBiffFrame(record), 5);
+        var font = new XlsFontInfo(new BiffFrame(record, 4, record.Length - 4, 0x31), 5);
 
         Assert.That(font.ByteStringEncoding.CodePage, Is.EqualTo(expectedCodePage));
     }
@@ -73,7 +73,7 @@ public class XlsEncodingTests
         record[0] = 0x31;
         record[2] = 13;
         record[16] = 204;
-        var font = new XlsFontInfo(new XlsBiffFrame(record), 4);
+        var font = new XlsFontInfo(new BiffFrame(record, 4, record.Length - 4, 0x31), 4);
 
         Assert.That(font.ByteStringEncoding.CodePage, Is.EqualTo(1252));
     }

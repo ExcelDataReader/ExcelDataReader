@@ -8,9 +8,9 @@ internal sealed class XlsWorkbookPartReader(XlsBiffStream biffStream, int biffVe
         XlsSSTReader? sharedStrings = null;
         uint uniqueCount = 0;
 
-        while (biffStream.ReadFrame(out var frame) && frame.Id != BIFFRECORDTYPE.EOF)
+        while (biffStream.ReadFrame(out var frame) && frame.XlsId != BIFFRECORDTYPE.EOF)
         {
-            switch (frame.Id)
+            switch (frame.XlsId)
             {
                 case BIFFRECORDTYPE.BOUNDSHEET:
                     var sheet = new XlsSheetInfo(frame, biffVersion);
@@ -44,11 +44,11 @@ internal sealed class XlsWorkbookPartReader(XlsBiffStream biffStream, int biffVe
                     uniqueCount = frame.ReadUInt32(4);
                     sharedStrings = new XlsSSTReader();
                     sink.SetSharedStringTable();
-                    sharedStrings.ReadStrings(frame, 12, false, stringStore, RemainingStrings());
+                    sharedStrings.ReadStrings(frame, 8, false, stringStore, RemainingStrings());
                     break;
                 case BIFFRECORDTYPE.CONTINUE:
                     if ((uint)stringStore.Count < uniqueCount)
-                        sharedStrings?.ReadStrings(frame, 4, true, stringStore, RemainingStrings());
+                        sharedStrings?.ReadStrings(frame, 0, true, stringStore, RemainingStrings());
                     break;
                 case BIFFRECORDTYPE.WINDOW1:
                     sink.SetActiveSheet(frame.ReadInt16(10));
@@ -65,14 +65,14 @@ internal sealed class XlsWorkbookPartReader(XlsBiffStream biffStream, int biffVe
         int RemainingStrings() => (int)Math.Min(int.MaxValue, uniqueCount > (uint)stringStore.Count ? uniqueCount - (uint)stringStore.Count : 0);
     }
 
-    internal static XlsStringData ReadFormat(XlsBiffFrame frame, int version)
+    internal static XlsStringData ReadFormat(BiffFrame frame, int version)
     {
-        if (frame.Id == BIFFRECORDTYPE.FORMAT_V23)
-            return XlsStringData.Read(frame, 4, true, false);
+        if (frame.XlsId == BIFFRECORDTYPE.FORMAT_V23)
+            return XlsStringData.Read(frame, 0, true, false);
         if (version is >= 2 and <= 5)
-            return XlsStringData.Read(frame, 6, true, false);
+            return XlsStringData.Read(frame, 2, true, false);
         if (version == 8)
-            return XlsStringData.Read(frame, 6, false, true);
+            return XlsStringData.Read(frame, 2, false, true);
         throw new ArgumentException("Unexpected BIFF version " + version, nameof(version));
     }
 }

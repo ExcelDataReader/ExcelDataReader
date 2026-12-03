@@ -70,7 +70,7 @@ internal sealed class XlsBiffStream : IDisposable
 
     // All consumers must finish reading a frame before requesting the next one.
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-    public bool ReadFrame(out XlsBiffFrame result)
+    public bool ReadFrame(out BiffFrame result)
     {
         result = default;
         int streamSize = Size;
@@ -83,7 +83,7 @@ internal sealed class XlsBiffStream : IDisposable
         ReadFramePayload(recordOffset, id, recordSize, buffer);
         if (Position <= Size)
         {
-            result = new XlsBiffFrame(buffer);
+            result = new BiffFrame(buffer, 4, recordSize, (uint)id);
             return true;
         }
 

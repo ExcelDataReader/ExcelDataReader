@@ -1571,7 +1571,7 @@ public class SharedStringStorageTests
         byte[] record = stream.ToArray();
         var table = new SharedStringTable();
         var parser = new XlsSSTReader();
-        parser.ReadStrings(new XlsBiffFrame(record), 12, false, table, values.Length);
+        parser.ReadStrings(new BiffFrame(record, 4, record.Length - 4, (uint)BIFFRECORDTYPE.SST), 8, false, table, values.Length);
         parser.Flush(table);
         string[] expected = ["long value", "x", string.Empty, "n\u00ff", "\ufffd", "\ud83d\ude00", "\0", string.Empty];
         Assert.That(table.Count, Is.EqualTo(expected.Length));

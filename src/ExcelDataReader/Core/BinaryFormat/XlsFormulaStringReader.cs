@@ -23,25 +23,25 @@ internal static class XlsFormulaStringReader
         int characters = frame.ReadUInt16(0);
         if (characters == 0)
             return string.Empty;
-        int byteCount = (frame.ReadStringByteAt(6) & 1) != 0 ? characters * 2 : characters;
-        if (frame.RecordSize >= 3 + byteCount)
-            return XlsStringData.Read(frame, 4, false, true).DecodedValue!;
+        int byteCount = (frame.ReadByte(2) & 1) != 0 ? characters * 2 : characters;
+        if (frame.Length >= 3 + byteCount)
+            return XlsStringData.Read(frame, 0, false, true).DecodedValue!;
 
         var reader = new XlsSSTReader();
         var strings = new SharedStringTable();
-        reader.ReadStrings(frame, 4, false, strings, 1);
+        reader.ReadStrings(frame, 0, false, strings, 1);
         while (strings.Count == 0)
         {
             int position = stream.Position;
             if (!stream.ReadFrame(out frame))
                 break;
-            if (frame.Id != BIFFRECORDTYPE.CONTINUE)
+            if (frame.XlsId != BIFFRECORDTYPE.CONTINUE)
             {
                 stream.Position = position;
                 break;
             }
 
-            reader.ReadStrings(frame, 4, true, strings, 1);
+            reader.ReadStrings(frame, 0, true, strings, 1);
         }
 
         reader.Flush(strings);
@@ -50,40 +50,40 @@ internal static class XlsFormulaStringReader
         return strings[0];
     }
 
-    private static bool TryReadStringFrame(XlsBiffStream stream, out XlsBiffFrame frame)
+    private static bool TryReadStringFrame(XlsBiffStream stream, out BiffFrame frame)
     {
         if (!stream.ReadFrame(out frame))
             return false;
-        if (frame.Id == BIFFRECORDTYPE.SHAREDFMLA && !stream.ReadFrame(out frame))
+        if (frame.XlsId == BIFFRECORDTYPE.SHAREDFMLA && !stream.ReadFrame(out frame))
             return false;
-        return frame.Id is BIFFRECORDTYPE.STRING or BIFFRECORDTYPE.STRING_OLD;
+        return frame.XlsId is BIFFRECORDTYPE.STRING or BIFFRECORDTYPE.STRING_OLD;
     }
 
-    private static string ReadLegacyString(XlsBiffStream stream, XlsBiffFrame frame, int version, Encoding encoding)
+    private static string ReadLegacyString(XlsBiffStream stream, BiffFrame frame, int version, Encoding encoding)
     {
-        int characters = version == 2 ? frame.ReadStringByteAt(4) : frame.ReadUInt16(0);
-        int offset = version == 2 ? 5 : 6;
+        int characters = version == 2 ? frame.ReadByte(0) : frame.ReadUInt16(0);
+        int offset = version == 2 ? 1 : 2;
         int byteCount = characters * (Helpers.IsSingleByteEncoding(encoding) ? 1 : 2);
-        int available = frame.RecordSize + 4 - offset;
+        int available = frame.Length - offset;
         if (available >= byteCount)
-            return encoding.GetString(frame.Bytes, offset, byteCount);
+            return encoding.GetString(frame.Bytes, frame.Offset + offset, byteCount);
 
         var bytes = new byte[byteCount];
-        Buffer.BlockCopy(frame.Bytes, offset, bytes, 0, available);
+        Buffer.BlockCopy(frame.Bytes, frame.Offset + offset, bytes, 0, available);
         int copied = available;
         while (copied < byteCount)
         {
             int position = stream.Position;
             if (!stream.ReadFrame(out frame))
                 break;
-            if (frame.Id != BIFFRECORDTYPE.CONTINUE)
+            if (frame.XlsId != BIFFRECORDTYPE.CONTINUE)
             {
                 stream.Position = position;
                 break;
             }
 
-            int count = Math.Min(frame.RecordSize, byteCount - copied);
-            Buffer.BlockCopy(frame.Bytes, 4, bytes, copied, count);
+            int count = Math.Min(frame.Length, byteCount - copied);
+            Buffer.BlockCopy(frame.Bytes, frame.Offset, bytes, copied, count);
             copied += count;
         }
 

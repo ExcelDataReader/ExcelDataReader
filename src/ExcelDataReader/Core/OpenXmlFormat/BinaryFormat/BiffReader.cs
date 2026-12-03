@@ -1,6 +1,4 @@
-using System.Buffers.Binary;
 using System.Text;
-using ExcelDataReader.Core.BinaryFormat;
 
 namespace ExcelDataReader.Core.OpenXmlFormat.BinaryFormat;
 
@@ -16,54 +14,42 @@ internal abstract class BiffReader(Stream stream) : IDisposable
         Stream.Dispose();
     }
 
-    protected static uint GetDWord(byte[] buffer, uint offset)
+    protected static string GetString(BiffFrame frame, int offset, uint length)
     {
-        return BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(checked((int)offset)));
-    }
-
-    protected static int GetInt32(byte[] buffer, uint offset)
-    {
-        return BinaryPrimitives.ReadInt32LittleEndian(buffer.AsSpan(checked((int)offset)));
-    }
-
-    protected static ushort GetWord(byte[] buffer, uint offset)
-    {
-        return BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(checked((int)offset)));
-    }
-
-    protected static string GetString(byte[] buffer, uint offset, uint length)
-    {
+        if (offset < 0 || offset > frame.Length || length > (frame.Length - offset) / 2)
+            ThrowHelper.ThrowBiffStringSize();
+        int byteLength = (int)(length * 2);
 #if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
-        return Encoding.Unicode.GetString(buffer.AsSpan((int)offset, (int)(length * 2)));
+        return Encoding.Unicode.GetString(frame.Bytes.AsSpan(frame.Offset + offset, byteLength));
 #else
-        return Encoding.Unicode.GetString(buffer, (int)offset, (int)(length * 2));
+        return Encoding.Unicode.GetString(frame.Bytes, frame.Offset + offset, byteLength);
 #endif
     }
 
-    protected static string? GetNullableString(byte[] buffer, ref uint offset)
+    protected static string? GetNullableString(BiffFrame frame, ref int offset)
     {
-        var length = GetDWord(buffer, offset);
+        var length = frame.ReadUInt32(offset);
         offset += 4;
         if (length == uint.MaxValue)
             return null;
-        string result = GetString(buffer, offset, length);
-        offset += length * 2;
+        string result = GetString(frame, offset, length);
+        offset += (int)length * 2;
         return result;
     }
 
-    protected static double GetRkNumber(byte[] buffer, uint offset)
+    protected static double GetRkNumber(BiffFrame frame, int offset)
     {
         double result;
 
-        byte flags = buffer[offset];
+        byte flags = frame[offset];
 
         if ((flags & 0x02) != 0)
         {
-            result = GetInt32(buffer, offset) >> 2;
+            result = frame.ReadInt32(offset) >> 2;
         }
         else
         {
-            result = BitConverter.Int64BitsToDouble((GetDWord(buffer, offset) & -4) << 32);
+            result = BitConverter.Int64BitsToDouble((frame.ReadUInt32(offset) & -4) << 32);
         }
 
         if ((flags & 0x01) != 0)
@@ -74,29 +60,23 @@ internal abstract class BiffReader(Stream stream) : IDisposable
         return result;
     }
 
-    protected static double GetDouble(byte[] buffer, uint offset)
-    {
-        uint num = GetDWord(buffer, offset);
-        uint num2 = GetDWord(buffer, offset + 4);
-        long num3 = ((long)num2 << 32) | num;
-        return BitConverter.Int64BitsToDouble(num3);
-    }
-
     // The returned frame borrows the reusable buffer until the next call.
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-    protected bool TryReadFrame(out byte[] buffer, out uint recordId, out uint recordLength)
+    protected bool TryReadFrame(out BiffFrame frame)
     {
-        buffer = _frameBuffer.GetBuffer(1);
-        recordLength = 0;
-        if (!TryReadVariableValue(buffer, out recordId))
+        frame = default;
+        var buffer = _frameBuffer.GetBuffer(1);
+        if (!TryReadVariableValue(buffer, out uint recordId))
             return false;
-        if (!TryReadVariableValue(buffer, out recordLength))
+        if (!TryReadVariableValue(buffer, out uint recordLength))
             ThrowHelper.ThrowInvalidBiffRecordSize();
 
-        buffer = _frameBuffer.GetBuffer((int)recordLength);
-        if (Stream.ReadAtLeast(buffer, 0, (int)recordLength, (int)recordLength, throwOnEndOfStream: false) != recordLength)
+        int size = (int)recordLength;
+        buffer = _frameBuffer.GetBuffer(size);
+        if (Stream.ReadAtLeast(buffer, 0, size, size, throwOnEndOfStream: false) != size)
             ThrowHelper.ThrowInvalidBiffRecordSize();
 
+        frame = new BiffFrame(buffer, 0, size, recordId);
         return true;
     }
 

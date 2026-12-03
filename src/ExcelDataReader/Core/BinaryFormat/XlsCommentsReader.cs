@@ -15,9 +15,9 @@ internal static class XlsCommentsReader
         int objectId = -1;
         while (stream.ReadFrame(out var frame))
         {
-            if (frame.Id == BIFFRECORDTYPE.EOF)
+            if (frame.XlsId == BIFFRECORDTYPE.EOF)
                 break;
-            switch (frame.Id)
+            switch (frame.XlsId)
             {
                 case BIFFRECORDTYPE.NOTE:
                     if (workbook.BiffVersion < 8)
@@ -26,11 +26,11 @@ internal static class XlsCommentsReader
                         break;
                     }
 
-                    Require(frame.RecordSize >= 11);
+                    Require(frame.Length >= 11);
                     int count = frame.ReadUInt16(8);
                     bool wide = (frame.ReadByte(10) & 1) != 0;
                     int size = count * (wide ? 2 : 1);
-                    Require(size <= frame.RecordSize - 11);
+                    Require(size <= frame.Length - 11);
                     var authorText = new StringBuilder(count);
                     AppendCharacters(authorText, frame, 11, count, wide);
                     string author = authorText.ToString();
@@ -40,7 +40,7 @@ internal static class XlsCommentsReader
                     break;
                 case BIFFRECORDTYPE.OBJ when workbook.BiffVersion >= 8:
                     objectId = -1;
-                    Require(frame.RecordSize >= 22 && frame.ReadUInt16(0) == 0x15 && frame.ReadUInt16(2) == 18);
+                    Require(frame.Length >= 22 && frame.ReadUInt16(0) == 0x15 && frame.ReadUInt16(2) == 18);
                     if (frame.ReadUInt16(4) == 0x19)
                         objectId = frame.ReadUInt16(6);
                     break;
@@ -61,18 +61,18 @@ internal static class XlsCommentsReader
         return result;
     }
 
-    private static string ReadText(XlsBiffStream stream, XlsBiffFrame frame)
+    private static string ReadText(XlsBiffStream stream, BiffFrame frame)
     {
-        Require(frame.RecordSize >= 16);
+        Require(frame.Length >= 16);
         int remaining = frame.ReadUInt16(10);
         int runBytes = frame.ReadUInt16(12);
         Require(remaining == 0 ? runBytes == 0 : runBytes >= 16 && runBytes % 8 == 0);
         var text = new StringBuilder(remaining);
         while (remaining > 0)
         {
-            Require(stream.ReadFrame(out frame) && frame is { Id: BIFFRECORDTYPE.CONTINUE, RecordSize: > 1 });
+            Require(stream.ReadFrame(out frame) && frame.XlsId == BIFFRECORDTYPE.CONTINUE && frame.Length > 1);
             bool wide = (frame.ReadByte(0) & 1) != 0;
-            int bytes = frame.RecordSize - 1;
+            int bytes = frame.Length - 1;
             Require(!wide || bytes % 2 == 0);
             int characters = bytes / (wide ? 2 : 1);
             Require(characters <= remaining);
@@ -84,23 +84,23 @@ internal static class XlsCommentsReader
 
         while (runBytes > 0)
         {
-            Require(stream.ReadFrame(out frame) && frame is { Id: BIFFRECORDTYPE.CONTINUE, RecordSize: > 0 } && frame.RecordSize <= runBytes);
-            runBytes -= frame.RecordSize;
+            Require(stream.ReadFrame(out frame) && frame.XlsId == BIFFRECORDTYPE.CONTINUE && frame.Length > 0 && frame.Length <= runBytes);
+            runBytes -= frame.Length;
         }
 
         return text.ToString();
     }
 
-    private static void AppendCharacters(StringBuilder text, XlsBiffFrame frame, int offset, int count, bool wide)
+    private static void AppendCharacters(StringBuilder text, BiffFrame frame, int offset, int count, bool wide)
     {
         // Preserve UTF-16 code units even when a surrogate pair crosses records.
         for (int i = 0; i < count; i++)
             text.Append(wide ? (char)frame.ReadUInt16(offset + (i * 2)) : (char)frame.ReadByte(offset + i));
     }
 
-    private static void ReadLegacyNote(XlsBiffStream stream, XlsBiffFrame frame, Encoding encoding, Dictionary<long, CellCommentThread> result)
+    private static void ReadLegacyNote(XlsBiffStream stream, BiffFrame frame, Encoding encoding, Dictionary<long, CellCommentThread> result)
     {
-        Require(frame.RecordSize >= 6);
+        Require(frame.Length >= 6);
         int row = frame.ReadUInt16(0);
         Require(row != ushort.MaxValue);
         int column = frame.ReadUInt16(2);
@@ -109,12 +109,12 @@ internal static class XlsCommentsReader
         using var bytes = new MemoryStream();
         while (true)
         {
-            Require(frame.RecordSize == length + 6);
-            bytes.Write(frame.Bytes, 10, length);
+            Require(frame.Length == length + 6);
+            bytes.Write(frame.Bytes, frame.Offset + 6, length);
             remaining -= length;
             if (remaining == 0)
                 break;
-            Require(stream.ReadFrame(out frame) && frame is { Id: BIFFRECORDTYPE.NOTE, RecordSize: > 6 } && frame.ReadUInt16(0) == ushort.MaxValue);
+            Require(stream.ReadFrame(out frame) && frame.XlsId == BIFFRECORDTYPE.NOTE && frame.Length > 6 && frame.ReadUInt16(0) == ushort.MaxValue);
             length = frame.ReadUInt16(4);
             Require(length is > 0 and <= 2048 && length <= remaining);
         }

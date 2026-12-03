@@ -5,28 +5,32 @@ namespace ExcelDataReader.Core.BinaryFormat;
 // Both scheduling policies consume frames here before the transport can reuse their bytes.
 internal sealed class XlsWorksheetCellDecoder(XlsWorksheet worksheet)
 {
-    public static int GetLastDefinedColumn(XlsBiffFrame frame) =>
-        frame.IsEmptyCell ? -1 : frame.Id == BIFFRECORDTYPE.MULRK ? frame.LastColumnIndex : frame.ColumnIndex;
+    public static int GetLastDefinedColumn(BiffFrame frame) =>
+        frame.IsEmptyCell ? -1 : frame.XlsId == BIFFRECORDTYPE.MULRK ? frame.LastColumnIndex : frame.ColumnIndex;
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-    public Cell Decode(XlsBiffStream stream, XlsBiffFrame frame, ushort? ixfe, int column)
+    public Cell Decode(XlsBiffStream stream, BiffFrame frame, ushort? ixfe, int column)
     {
-        if (frame.Id == BIFFRECORDTYPE.MULRK)
+        if (frame.XlsId == BIFFRECORDTYPE.MULRK)
         {
-            var style = worksheet.Workbook.GetEffectiveCellStyle(frame.GetMultiCellStyle((ushort)column), frame.Format);
-            return worksheet.Workbook.CreateCell(column, new DecodedCellValue(frame.GetMultiCellValue((ushort)column)), style, null, worksheet.IsDate1904);
+            int styleOffset = 4 + 6 * (column - frame.ColumnIndex);
+            int valueOffset = styleOffset + 2;
+            ushort xf = styleOffset > frame.Length - 2 ? (ushort)0 : frame.ReadUInt16(styleOffset);
+            var style = worksheet.Workbook.GetEffectiveCellStyle(xf, GetFormat(frame));
+            double number = valueOffset > frame.Length ? 0 : DecodeRk(frame.ReadUInt32(valueOffset));
+            return worksheet.Workbook.CreateCell(column, new DecodedCellValue(number), style, null, worksheet.IsDate1904);
         }
 
-        var effectiveStyle = worksheet.Workbook.GetEffectiveCellStyle(GetXfIndex(frame, ixfe), frame.Format);
+        var effectiveStyle = worksheet.Workbook.GetEffectiveCellStyle(GetXfIndex(frame, ixfe), GetFormat(frame));
         CellError? error = null;
-        var value = frame.Id switch
+        var value = frame.XlsId switch
         {
-            BIFFRECORDTYPE.NUMBER or BIFFRECORDTYPE.NUMBER_OLD => new DecodedCellValue(frame.NumberValue),
-            BIFFRECORDTYPE.LABELSST => DecodedCellValue.SharedString(frame.SharedStringIndex),
-            BIFFRECORDTYPE.RK => new DecodedCellValue(frame.RkValue),
+            BIFFRECORDTYPE.NUMBER or BIFFRECORDTYPE.NUMBER_OLD => new DecodedCellValue(frame.ReadDouble(frame.XlsId == BIFFRECORDTYPE.NUMBER_OLD ? 7 : 6)),
+            BIFFRECORDTYPE.LABELSST => DecodedCellValue.SharedString(frame.ReadUInt32(6)),
+            BIFFRECORDTYPE.RK => new DecodedCellValue(DecodeRk(frame.ReadUInt32(6))),
             BIFFRECORDTYPE.BOOLERR => DecodeBoolErr(frame, 6, 7, out error),
             BIFFRECORDTYPE.BOOLERR_OLD => DecodeBoolErr(frame, 7, 8, out error),
-            BIFFRECORDTYPE.INTEGER or BIFFRECORDTYPE.INTEGER_OLD => new DecodedCellValue((int)frame.ReadUInt16(frame.Id == BIFFRECORDTYPE.INTEGER_OLD ? 7 : 6)),
+            BIFFRECORDTYPE.INTEGER or BIFFRECORDTYPE.INTEGER_OLD => new DecodedCellValue((int)frame.ReadUInt16(frame.XlsId == BIFFRECORDTYPE.INTEGER_OLD ? 7 : 6)),
             BIFFRECORDTYPE.LABEL or BIFFRECORDTYPE.LABEL_V2 or BIFFRECORDTYPE.RSTRING =>
                 new DecodedCellValue(GetLabelValue(frame, effectiveStyle)),
             BIFFRECORDTYPE.FORMULA or BIFFRECORDTYPE.FORMULA_V3 or BIFFRECORDTYPE.FORMULA_V4 =>
@@ -36,7 +40,20 @@ internal sealed class XlsWorksheetCellDecoder(XlsWorksheet worksheet)
         return worksheet.Workbook.CreateCell(column, value, effectiveStyle, error, worksheet.IsDate1904);
     }
 
-    private static DecodedCellValue DecodeBoolErr(XlsBiffFrame frame, int valueOffset, int typeOffset, out CellError? error)
+    private static bool IsBiff2Cell(BiffFrame frame) =>
+        frame.XlsId is BIFFRECORDTYPE.NUMBER_OLD or BIFFRECORDTYPE.INTEGER_OLD or BIFFRECORDTYPE.LABEL_V2 or BIFFRECORDTYPE.BLANK_OLD or BIFFRECORDTYPE.BOOLERR_OLD;
+
+    private static ushort GetFormat(BiffFrame frame) => IsBiff2Cell(frame) ? (ushort)(frame.ReadByte(5) & 0x3f) : (ushort)0;
+
+    private static double DecodeRk(uint rk)
+    {
+        double number = (rk & 2) != 0
+            ? (int)rk >> 2
+            : BitConverter.Int64BitsToDouble((long)(rk & 0xfffffffc) << 32);
+        return (rk & 1) != 0 ? number / 100 : number;
+    }
+
+    private static DecodedCellValue DecodeBoolErr(BiffFrame frame, int valueOffset, int typeOffset, out CellError? error)
     {
         error = null;
         var value = frame.ReadByte(valueOffset);
@@ -47,7 +64,7 @@ internal sealed class XlsWorksheetCellDecoder(XlsWorksheet worksheet)
         return default;
     }
 
-    private object? GetFormulaValue(XlsBiffStream stream, XlsBiffFrame frame, out CellError? error, ExtendedFormat style)
+    private object? GetFormulaValue(XlsBiffStream stream, BiffFrame frame, out CellError? error, ExtendedFormat style)
     {
         error = null;
         if (worksheet.Workbook.BiffVersion == 2)
@@ -77,29 +94,29 @@ internal sealed class XlsWorksheetCellDecoder(XlsWorksheet worksheet)
         }
     }
 
-    private string GetLabelValue(XlsBiffFrame frame, ExtendedFormat style)
+    private string GetLabelValue(BiffFrame frame, ExtendedFormat style)
     {
         int biffVersion = worksheet.Workbook.BiffVersion;
         int offset;
         int characterCount;
         bool unicode;
-        switch (frame.Id)
+        switch (frame.XlsId)
         {
             case BIFFRECORDTYPE.LABEL_V2:
-                offset = 11;
-                characterCount = frame.ReadStringByteAt(offset);
+                offset = 7;
+                characterCount = frame.ReadByte(offset);
                 unicode = false;
                 break;
             case BIFFRECORDTYPE.LABEL when biffVersion is >= 2 and <= 5:
             case BIFFRECORDTYPE.RSTRING when biffVersion is >= 2 and <= 5:
-                offset = 10;
-                characterCount = frame.ReadUInt16At(offset);
+                offset = 6;
+                characterCount = frame.ReadUInt16(offset);
                 unicode = false;
                 break;
             case BIFFRECORDTYPE.LABEL when biffVersion == 8:
             case BIFFRECORDTYPE.RSTRING when biffVersion == 8:
-                offset = 10;
-                characterCount = frame.ReadUInt16At(offset);
+                offset = 6;
+                characterCount = frame.ReadUInt16(offset);
                 unicode = true;
                 break;
             default:
@@ -111,23 +128,23 @@ internal sealed class XlsWorksheetCellDecoder(XlsWorksheet worksheet)
             if (characterCount == 0)
                 return string.Empty;
 
-            bool multiByte = (frame.ReadStringByteAt(offset + 2) & 1) != 0;
+            bool multiByte = (frame.ReadByte(offset + 2) & 1) != 0;
             int start = offset + 3;
             int byteCount = multiByte ? characterCount * 2 : characterCount;
-            if (frame.RecordSize + 4 - start < byteCount)
+            if (frame.Length - start < byteCount)
                 ThrowHelper.ThrowBiffStringSize();
 
             if (multiByte)
-                return Encoding.Unicode.GetString(frame.Bytes, start, byteCount);
+                return Encoding.Unicode.GetString(frame.Bytes, frame.Offset + start, byteCount);
 
-            return EncodingHelper.DecodeLatin1(frame.Bytes, start, characterCount);
+            return EncodingHelper.DecodeLatin1(frame.Bytes, frame.Offset + start, characterCount);
         }
 
         Encoding encoding = GetEncoding(style);
-        offset += frame.Id == BIFFRECORDTYPE.LABEL_V2 ? 1 : 2;
+        offset += frame.XlsId == BIFFRECORDTYPE.LABEL_V2 ? 1 : 2;
         int count = characterCount * (Helpers.IsSingleByteEncoding(encoding) ? 1 : 2);
         frame.EnsureRange(offset, count);
-        return encoding.GetString(frame.Bytes, offset, count);
+        return encoding.GetString(frame.Bytes, frame.Offset + offset, count);
     }
 
     private System.Text.Encoding GetEncoding(ExtendedFormat style)
@@ -138,16 +155,17 @@ internal sealed class XlsWorksheetCellDecoder(XlsWorksheet worksheet)
             : null) ?? worksheet.Encoding;
     }
 
-    private int GetXfIndex(XlsBiffFrame cell, ushort? ixfe)
+    private int GetXfIndex(BiffFrame cell, ushort? ixfe)
     {
+        ushort xFormat = IsBiff2Cell(cell) ? (ushort)(cell.ReadByte(4) & 0x3f) : cell.ReadUInt16(4);
         if (worksheet.Workbook.BiffVersion != 2)
-            return cell.XFormat;
+            return xFormat;
 
-        return cell.XFormat switch
+        return xFormat switch
         {
             63 when ixfe != null => ixfe.Value,
             > 63 => -1,
-            { } when cell.XFormat < worksheet.Workbook.ExtendedFormats.Count => cell.XFormat,
+            { } when xFormat < worksheet.Workbook.ExtendedFormats.Count => xFormat,
             _ => -1,
         };
     }

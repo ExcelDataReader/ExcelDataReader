@@ -19,7 +19,7 @@ internal sealed class XlsWorksheetReader : IWorksheetReader
     private bool _ended;
     private bool _firstRecord = true;
     private bool _sourceEnded;
-    private XlsBiffFrame _pendingFrame;
+    private BiffFrame _pendingFrame;
     private bool _hasPendingRecord;
     private int _pendingColumn;
     private ushort? _ixfe;
@@ -239,7 +239,7 @@ internal sealed class XlsWorksheetReader : IWorksheetReader
             {
                 // The offset map initializes every physical row before this scan.
                 var cells = _block[frame.RowIndex - _blockStart].Cells!;
-                if (frame.Id == BIFFRECORDTYPE.MULRK)
+                if (frame.XlsId == BIFFRECORDTYPE.MULRK)
                 {
                     var lastColumn = frame.LastColumnIndex;
                     for (var column = (int)frame.ColumnIndex; column <= lastColumn; column++)
@@ -252,7 +252,7 @@ internal sealed class XlsWorksheetReader : IWorksheetReader
 
                 ixfe = null;
             }
-            else if (frame.Id == BIFFRECORDTYPE.IXFE)
+            else if (frame.XlsId == BIFFRECORDTYPE.IXFE)
             {
                 ixfe = frame.ReadUInt16(0);
             }
@@ -340,7 +340,7 @@ internal sealed class XlsWorksheetReader : IWorksheetReader
                 _currentRow = frame.RowIndex;
             }
 
-            if (frame.IsEmptyCell || (frame.Id == BIFFRECORDTYPE.MULRK && frame.LastColumnIndex < frame.ColumnIndex))
+            if (frame.IsEmptyCell || (frame.XlsId == BIFFRECORDTYPE.MULRK && frame.LastColumnIndex < frame.ColumnIndex))
             {
                 _ixfe = null;
                 ReleasePendingRecord();
@@ -355,7 +355,7 @@ internal sealed class XlsWorksheetReader : IWorksheetReader
                     return WorksheetReadStatus.Paused;
             }
 
-            var lastColumn = frame.Id == BIFFRECORDTYPE.MULRK ? frame.LastColumnIndex : frame.ColumnIndex;
+            var lastColumn = frame.XlsId == BIFFRECORDTYPE.MULRK ? frame.LastColumnIndex : frame.ColumnIndex;
             var cell = _decoder.Decode(_stream, frame, _ixfe, _pendingColumn++);
             if (_pendingColumn > lastColumn)
             {
@@ -384,19 +384,19 @@ internal sealed class XlsWorksheetReader : IWorksheetReader
                 return;
             }
 
-            if (frame.Id == BIFFRECORDTYPE.EOF || (frame.Id == BIFFRECORDTYPE.BOF && !_firstRecord))
+            if (frame.XlsId == BIFFRECORDTYPE.EOF || (frame.XlsId == BIFFRECORDTYPE.BOF && !_firstRecord))
             {
                 _sourceEnded = true;
                 return;
             }
 
             _firstRecord = false;
-            if (frame.Id is BIFFRECORDTYPE.ROW or BIFFRECORDTYPE.ROW_V2)
+            if (frame.XlsId is BIFFRECORDTYPE.ROW or BIFFRECORDTYPE.ROW_V2)
             {
                 frame.ReadRowHeight(out bool useDefaultHeight, out int height);
                 _rowHeights[frame.RowIndex] = (useDefaultHeight ? _worksheet.DefaultRowHeight : height) / 20.0;
             }
-            else if (frame.Id == BIFFRECORDTYPE.IXFE)
+            else if (frame.XlsId == BIFFRECORDTYPE.IXFE)
             {
                 _ixfe = frame.ReadUInt16(0);
             }

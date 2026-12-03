@@ -29,8 +29,7 @@ internal sealed class BiffWorksheetReader(Stream stream, WorksheetReadMode mode,
     private int _scanMaxColumnIndex = int.MinValue;
     private bool _inSheetData;
     private bool _rowOpen;
-    private byte[]? _pendingBuffer;
-    private uint _pendingRecordId;
+    private BiffFrame? _pendingFrame;
     private bool _endOfInput;
 
     public WorksheetReadStatus Consume<THandler>(ref THandler handler)
@@ -38,15 +37,13 @@ internal sealed class BiffWorksheetReader(Stream stream, WorksheetReadMode mode,
     {
         while (!_endOfInput)
         {
-            byte[] buffer;
-            uint recordId;
-            if (_pendingBuffer != null)
+            BiffFrame frame;
+            if (_pendingFrame != null)
             {
-                buffer = _pendingBuffer;
-                recordId = _pendingRecordId;
-                _pendingBuffer = null;
+                frame = _pendingFrame.Value;
+                _pendingFrame = null;
             }
-            else if (!TryReadFrame(out buffer, out recordId, out _))
+            else if (!TryReadFrame(out frame))
             {
                 _endOfInput = true;
                 if (_rowOpen)
@@ -59,10 +56,10 @@ internal sealed class BiffWorksheetReader(Stream stream, WorksheetReadMode mode,
                 break;
             }
 
+            uint recordId = frame.Id;
             if (_rowOpen && recordId is Row or SheetDataEnd)
             {
-                _pendingBuffer = buffer;
-                _pendingRecordId = recordId;
+                _pendingFrame = frame;
                 _rowOpen = false;
                 if (handler.OnRowEnd() == WorksheetReadControl.Pause)
                     return WorksheetReadStatus.Paused;
@@ -85,25 +82,25 @@ internal sealed class BiffWorksheetReader(Stream stream, WorksheetReadMode mode,
             else if (_inSheetData)
             {
                 if (mode == WorksheetReadMode.Scan)
-                    ScanRecord(buffer, recordId);
+                    ScanRecord(frame);
 
                 if (recordId == Row)
                 {
                     _rowOpen = true;
-                    byte flags = buffer[11];
-                    double? height = (flags & 0b100000) != 0 ? GetWord(buffer, 8) / 20.0 : null;
-                    control = handler.OnRow(GetInt32(buffer, 0), (flags & 0b10000) != 0, height);
+                    byte flags = frame[11];
+                    double? height = (flags & 0b100000) != 0 ? frame.ReadUInt16(8) / 20.0 : null;
+                    control = handler.OnRow(frame.ReadInt32(0), (flags & 0b10000) != 0, height);
                 }
-                else if (mode == WorksheetReadMode.Materialize && !ConsumeCell(buffer, recordId, ref handler, out control))
+                else if (mode == WorksheetReadMode.Materialize && !ConsumeCell(frame, ref handler, out control))
                 {
-                    ReadMetadata(buffer, recordId, ref handler, out control);
+                    ReadMetadata(frame, ref handler, out control);
                 }
             }
-            else if (!ReadMetadata(buffer, recordId, ref handler, out control))
+            else if (!ReadMetadata(frame, ref handler, out control))
             {
                 // Preserve validation of stray cell records outside sheetData.
                 var ignoringHandler = default(IgnoringHandler);
-                ConsumeCell(buffer, recordId, ref ignoringHandler, out _);
+                ConsumeCell(frame, ref ignoringHandler, out _);
             }
 
             if (control == WorksheetReadControl.Pause)
@@ -115,63 +112,63 @@ internal sealed class BiffWorksheetReader(Stream stream, WorksheetReadMode mode,
 
     public override void Dispose()
     {
-        _pendingBuffer = null;
+        _pendingFrame = null;
         base.Dispose();
     }
 
-    private static bool ReadMetadata<THandler>(byte[] buffer, uint recordId, ref THandler handler, out WorksheetReadControl control)
+    private static bool ReadMetadata<THandler>(BiffFrame frame, ref THandler handler, out WorksheetReadControl control)
         where THandler : struct, IWorksheetHandler
     {
-        switch (recordId)
+        switch (frame.Id)
         {
             case SheetPr:
                 {
                     // Must be between 0 and 31 characters.
-                    uint length = GetDWord(buffer, 19);
-                    string? codeName = length == 0 ? null : GetString(buffer, 23, length);
+                    uint length = frame.ReadUInt32(19);
+                    string? codeName = length == 0 ? null : GetString(frame, 23, length);
                     control = handler.OnCodeName(codeName);
                     return true;
                 }
 
             case SheetDim:
                 {
-                    int fromRow = GetInt32(buffer, 0);
-                    int toRow = GetInt32(buffer, 4);
-                    int fromColumn = GetInt32(buffer, 8);
-                    int toColumn = GetInt32(buffer, 12);
+                    int fromRow = frame.ReadInt32(0);
+                    int toRow = frame.ReadInt32(4);
+                    int fromColumn = frame.ReadInt32(8);
+                    int toColumn = frame.ReadInt32(12);
                     control = handler.OnDimension(new CellRange(fromColumn, fromRow, toColumn, toRow));
                     return true;
                 }
 
             case SheetFormatPr:
                 {
-                    double? defaultHeight = (buffer[8] & 0b1000) != 0 ? GetWord(buffer, 6) : null;
+                    double? defaultHeight = (frame[8] & 0b1000) != 0 ? frame.ReadUInt16(6) : null;
                     control = handler.OnDefaultRowHeight(defaultHeight);
                     return true;
                 }
 
             case Column:
                 {
-                    int minimum = GetInt32(buffer, 0);
-                    int maximum = GetInt32(buffer, 4);
-                    byte flags = buffer[16];
-                    double? width = (flags & 0b10) != 0 ? GetDWord(buffer, 8) / 256.0 : null;
+                    int minimum = frame.ReadInt32(0);
+                    int maximum = frame.ReadInt32(4);
+                    byte flags = frame[16];
+                    double? width = (flags & 0b10) != 0 ? frame.ReadUInt32(8) / 256.0 : null;
                     control = handler.OnColumn(new Column(minimum, maximum, (flags & 0b1) != 0, width));
                     return true;
                 }
 
             case HeaderFooter:
                 {
-                    byte flags = buffer[0];
+                    byte flags = frame[0];
                     bool differentOddEven = (flags & 1) != 0;
                     bool differentFirst = (flags & 0b10) != 0;
-                    uint offset = 2;
-                    var header = GetNullableString(buffer, ref offset);
-                    var footer = GetNullableString(buffer, ref offset);
-                    var headerEven = GetNullableString(buffer, ref offset);
-                    var footerEven = GetNullableString(buffer, ref offset);
-                    var headerFirst = GetNullableString(buffer, ref offset);
-                    var footerFirst = GetNullableString(buffer, ref offset);
+                    int offset = 2;
+                    var header = GetNullableString(frame, ref offset);
+                    var footer = GetNullableString(frame, ref offset);
+                    var headerEven = GetNullableString(frame, ref offset);
+                    var footerEven = GetNullableString(frame, ref offset);
+                    var headerFirst = GetNullableString(frame, ref offset);
+                    var footerFirst = GetNullableString(frame, ref offset);
                     var value = new HeaderFooter(differentFirst, differentOddEven)
                     {
                         FirstHeader = headerFirst,
@@ -187,10 +184,10 @@ internal sealed class BiffWorksheetReader(Stream stream, WorksheetReadMode mode,
 
             case MergeCell:
                 {
-                    int fromRow = GetInt32(buffer, 0);
-                    int toRow = GetInt32(buffer, 4);
-                    int fromColumn = GetInt32(buffer, 8);
-                    int toColumn = GetInt32(buffer, 12);
+                    int fromRow = frame.ReadInt32(0);
+                    int toRow = frame.ReadInt32(4);
+                    int fromColumn = frame.ReadInt32(8);
+                    int toColumn = frame.ReadInt32(12);
                     control = handler.OnMergeCell(new CellRange(fromColumn, fromRow, toColumn, toRow));
                     return true;
                 }
@@ -201,56 +198,57 @@ internal sealed class BiffWorksheetReader(Stream stream, WorksheetReadMode mode,
         }
     }
 
-    private bool ConsumeCell<THandler>(byte[] buffer, uint recordId, ref THandler handler, out WorksheetReadControl control)
+    private bool ConsumeCell<THandler>(BiffFrame frame, ref THandler handler, out WorksheetReadControl control)
         where THandler : struct, IWorksheetHandler
     {
         control = WorksheetReadControl.Continue;
         DecodedCellValue value = default;
         CellError? error = null;
-        switch (recordId)
+        switch (frame.Id)
         {
             case Blank:
                 break;
             case BoolError:
             case FormulaError:
-                error = (CellError)buffer[8];
+                error = (CellError)frame[8];
                 break;
             case Number:
-                value = new DecodedCellValue(GetRkNumber(buffer, 8));
+                value = new DecodedCellValue(GetRkNumber(frame, 8));
                 break;
             case Bool:
             case FormulaBool:
-                value = new DecodedCellValue(buffer[8] == 1);
+                value = new DecodedCellValue(frame[8] == 1);
                 break;
             case FormulaNumber:
             case Float:
-                value = new DecodedCellValue(GetDouble(buffer, 8));
+                value = new DecodedCellValue(BitConverter.Int64BitsToDouble(frame.ReadInt64(8)));
                 break;
             case String:
             case FormulaString:
-                value = new DecodedCellValue(GetString(buffer, 12, GetDWord(buffer, 8)), CellValueKind.FormattedString);
+                value = new DecodedCellValue(GetString(frame, 12, frame.ReadUInt32(8)), CellValueKind.FormattedString);
                 break;
             case BrtCellRString:
-                value = new DecodedCellValue(GetString(buffer, 13, GetDWord(buffer, 9)), CellValueKind.FormattedString);
+                value = new DecodedCellValue(GetString(frame, 13, frame.ReadUInt32(9)), CellValueKind.FormattedString);
                 break;
             case SharedString:
-                value = DecodedCellValue.SharedString(GetDWord(buffer, 8));
+                value = DecodedCellValue.SharedString(frame.ReadUInt32(8));
                 break;
             default:
                 return false;
         }
 
-        int style = (int)(GetDWord(buffer, 4) & 0xffffff);
-        var cell = workbook.CreateCell((int)GetDWord(buffer, 0), value, workbook.GetEffectiveCellStyle(style, 0), error, date1904);
+        int style = (int)(frame.ReadUInt32(4) & 0xffffff);
+        var cell = workbook.CreateCell((int)frame.ReadUInt32(0), value, workbook.GetEffectiveCellStyle(style, 0), error, date1904);
         control = handler.OnCell(in cell);
         return true;
     }
 
-    private void ScanRecord(byte[] buffer, uint recordId)
+    private void ScanRecord(BiffFrame frame)
     {
+        uint recordId = frame.Id;
         if (recordId == Row)
         {
-            int rowIndex = GetInt32(buffer, 0);
+            int rowIndex = frame.ReadInt32(0);
             if (rowIndex > _scanMaxRowIndex)
                 _scanMaxRowIndex = rowIndex;
 
@@ -262,7 +260,7 @@ internal sealed class BiffWorksheetReader(Stream stream, WorksheetReadMode mode,
 
         if (recordId is Number or Float or String or SharedString or FormulaNumber or FormulaString or FormulaBool or BrtCellRString or Bool or BoolError or FormulaError)
         {
-            int column = (int)GetDWord(buffer, 0);
+            int column = (int)frame.ReadUInt32(0);
             if (column > _scanMaxColumnIndex)
                 _scanMaxColumnIndex = column;
         }

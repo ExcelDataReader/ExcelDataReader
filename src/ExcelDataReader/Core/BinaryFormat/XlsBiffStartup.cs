@@ -31,7 +31,7 @@ internal static class XlsBiffStartup
         int version = 0;
         BIFFTYPE type = default;
         stream.ReadFrame(out var frame);
-        if (frame is { IsValid: true, Id: BIFFRECORDTYPE.BOF or BIFFRECORDTYPE.BOF_V2 or BIFFRECORDTYPE.BOF_V3 or BIFFRECORDTYPE.BOF_V4 })
+        if (frame.IsValid && frame.XlsId is BIFFRECORDTYPE.BOF or BIFFRECORDTYPE.BOF_V2 or BIFFRECORDTYPE.BOF_V3 or BIFFRECORDTYPE.BOF_V4)
         {
             version = explicitVersion == 0 ? GetVersion(frame) : explicitVersion;
             type = (BIFFTYPE)frame.ReadUInt16(2);
@@ -47,10 +47,10 @@ internal static class XlsBiffStartup
         if (secretKey != null)
             return (version, type, secretKey, encryption ?? throw new ArgumentNullException(nameof(encryption)));
 
-        if (!frame.IsValid || frame.Id != BIFFRECORDTYPE.FILEPASS)
+        if (!frame.IsValid || frame.XlsId != BIFFRECORDTYPE.FILEPASS)
             stream.ReadFrame(out frame);
 
-        if (frame is { IsValid: true, Id: BIFFRECORDTYPE.FILEPASS })
+        if (frame.IsValid && frame.XlsId == BIFFRECORDTYPE.FILEPASS)
         {
             encryption = ReadEncryption(frame, version);
             if (!encryption.TryVerifyPassword("VelvetSweatshop", out secretKey) &&
@@ -67,7 +67,7 @@ internal static class XlsBiffStartup
         return (version, type, secretKey, encryption);
     }
 
-    private static int GetVersion(XlsBiffFrame frame) => frame.Id switch
+    private static int GetVersion(BiffFrame frame) => frame.XlsId switch
     {
         BIFFRECORDTYPE.BOF_V2 => 2,
         BIFFRECORDTYPE.BOF_V3 => 3,
@@ -83,7 +83,7 @@ internal static class XlsBiffStartup
         },
     };
 
-    private static EncryptionInfo ReadEncryption(XlsBiffFrame frame, int version)
+    private static EncryptionInfo ReadEncryption(BiffFrame frame, int version)
     {
         if (version is >= 2 and <= 5)
             return EncryptionInfo.Create(frame.ReadUInt16(0), frame.ReadUInt16(2));
@@ -94,8 +94,8 @@ internal static class XlsBiffStartup
         if (type != 1)
             throw new NotSupportedException("Unknown encryption type: " + type);
 
-        var bytes = new byte[frame.RecordSize - 2];
-        Buffer.BlockCopy(frame.Bytes, 6, bytes, 0, bytes.Length);
+        var bytes = new byte[frame.Length - 2];
+        Buffer.BlockCopy(frame.Bytes, frame.Offset + 2, bytes, 0, bytes.Length);
         return EncryptionInfo.Create(bytes);
     }
 }

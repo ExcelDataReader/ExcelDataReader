@@ -2,11 +2,11 @@
 
 internal readonly struct XlsCellStyle
 {
-    internal XlsCellStyle(XlsBiffFrame frame, int biffVersion)
+    internal XlsCellStyle(BiffFrame frame, int biffVersion)
     {
         byte ReadByte(int offset) => frame.ReadByte(offset);
         ushort ReadUInt16(int offset) => frame.ReadUInt16(offset);
-        switch (frame.Id)
+        switch (frame.XlsId)
         {
             case BIFFRECORDTYPE.XF_V2:
                 Font = ReadByte(0);

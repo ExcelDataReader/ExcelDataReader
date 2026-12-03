@@ -27,9 +27,10 @@ internal sealed class BiffCommentsReader(Stream stream) : BiffReader(stream)
         string text = string.Empty;
         bool hasText = false;
         State state = State.Start;
-        while (TryReadFrame(out var buffer, out uint id, out uint length))
+        while (TryReadFrame(out var frame))
         {
-            switch (id)
+            int length = frame.Length;
+            switch (frame.Id)
             {
                 case 0x274:
                     Require(state == State.Start);
@@ -41,7 +42,7 @@ internal sealed class BiffCommentsReader(Stream stream) : BiffReader(stream)
                     break;
                 case 0x278: // MS-XLSB BrtCommentAuthor
                     Require(state == State.Authors);
-                    authors.Add(ReadText(buffer, length, 0));
+                    authors.Add(ReadText(frame, 0));
                     break;
                 case 0x277:
                     Require(state == State.Authors);
@@ -53,19 +54,19 @@ internal sealed class BiffCommentsReader(Stream stream) : BiffReader(stream)
                     break;
                 case 0x27B: // BrtBeginComment
                     Require(length == 36 && state == State.List);
-                    author = GetInt32(buffer, 0);
-                    row = GetInt32(buffer, 4);
-                    column = GetInt32(buffer, 12);
-                    Require((uint)author < (uint)authors.Count && row == GetInt32(buffer, 8) && column == GetInt32(buffer, 16));
+                    author = frame.ReadInt32(0);
+                    row = frame.ReadInt32(4);
+                    column = frame.ReadInt32(12);
+                    Require((uint)author < (uint)authors.Count && row == frame.ReadInt32(8) && column == frame.ReadInt32(16));
                     text = string.Empty;
                     hasText = false;
                     state = State.Comment;
                     break;
                 case 0x27D: // BrtCommentText / RichStr
-                    Require(state == State.Comment && !hasText && length >= 9 && (buffer[0] & 3) == 1);
-                    text = ReadText(buffer, length, 1);
-                    uint runsOffset = 5 + (GetDWord(buffer, 1) * 2);
-                    Require(length >= runsOffset + 4 && (length - runsOffset - 4) % 4 == 0 && GetDWord(buffer, runsOffset) == (length - runsOffset - 4) / 4);
+                    Require(state == State.Comment && !hasText && length >= 9 && (frame[0] & 3) == 1);
+                    text = ReadText(frame, 1);
+                    int runsOffset = 5 + ((int)frame.ReadUInt32(1) * 2);
+                    Require(length >= runsOffset + 4 && (length - runsOffset - 4) % 4 == 0 && frame.ReadUInt32(runsOffset) == (length - runsOffset - 4) / 4);
                     hasText = true;
                     break;
                 case 0x27C: // BrtEndComment
@@ -89,12 +90,12 @@ internal sealed class BiffCommentsReader(Stream stream) : BiffReader(stream)
         return result;
     }
 
-    private static string ReadText(byte[] buffer, uint length, uint offset)
+    private static string ReadText(BiffFrame frame, int offset)
     {
-        Require(length >= offset + 4);
-        uint characters = GetDWord(buffer, offset);
-        Require(characters <= (length - offset - 4) / 2);
-        return Helpers.ConvertEscapeChars(Encoding.Unicode.GetString(buffer, (int)offset + 4, (int)characters * 2));
+        Require(frame.Length >= offset + 4);
+        uint characters = frame.ReadUInt32(offset);
+        Require(characters <= (frame.Length - offset - 4) / 2);
+        return Helpers.ConvertEscapeChars(Encoding.Unicode.GetString(frame.Bytes, frame.Offset + offset + 4, (int)characters * 2));
     }
 
     private static void Require(bool condition)

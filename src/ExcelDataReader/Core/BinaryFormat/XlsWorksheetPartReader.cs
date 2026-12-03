@@ -57,21 +57,21 @@ internal sealed class XlsWorksheetPartReader(
                 continue;
             }
 
-            if (frame.Id == BIFFRECORDTYPE.EOF)
+            if (frame.XlsId == BIFFRECORDTYPE.EOF)
                 break;
 
             // Some workbooks omit EOF before beginning another substream.
-            if (frame.Id == BIFFRECORDTYPE.BOF && !isFirstRecord)
+            if (frame.XlsId == BIFFRECORDTYPE.BOF && !isFirstRecord)
                 break;
 
             isFirstRecord = false;
-            if (frame.Id == BIFFRECORDTYPE.IXFE)
+            if (frame.XlsId == BIFFRECORDTYPE.IXFE)
             {
                 ixfeOffset = recordOffset;
                 continue;
             }
 
-            if (frame.Id is BIFFRECORDTYPE.ROW or BIFFRECORDTYPE.ROW_V2)
+            if (frame.XlsId is BIFFRECORDTYPE.ROW or BIFFRECORDTYPE.ROW_V2)
             {
                 if (singlePassMode)
                 {
@@ -87,10 +87,10 @@ internal sealed class XlsWorksheetPartReader(
                 continue;
             }
 
-            switch (frame.Id)
+            switch (frame.XlsId)
             {
                 case BIFFRECORDTYPE.DIMENSIONS:
-                case BIFFRECORDTYPE.DIMENSIONS_V2 when frame.RecordSize >= 8:
+                case BIFFRECORDTYPE.DIMENSIONS_V2 when frame.Length >= 8:
                     uint firstRow = workbook.BiffVersion < 8 ? frame.ReadUInt16(0) : frame.ReadUInt32(0);
                     uint lastRow = workbook.BiffVersion < 8 ? frame.ReadUInt16(2) : frame.ReadUInt32(4);
                     int columnOffset = workbook.BiffVersion < 8 ? 4 : 8;
@@ -133,14 +133,14 @@ internal sealed class XlsWorksheetPartReader(
                 case BIFFRECORDTYPE.CODEPAGE:
                     metadata.Encoding = EncodingHelper.GetEncoding(frame.ReadUInt16(0));
                     break;
-                case BIFFRECORDTYPE.HEADER when frame.RecordSize > 0:
-                    header = XlsStringData.Read(frame, 4, workbook.BiffVersion < 8, workbook.BiffVersion == 8);
+                case BIFFRECORDTYPE.HEADER when frame.Length > 0:
+                    header = XlsStringData.Read(frame, 0, workbook.BiffVersion < 8, workbook.BiffVersion == 8);
                     break;
-                case BIFFRECORDTYPE.FOOTER when frame.RecordSize > 0:
-                    footer = XlsStringData.Read(frame, 4, workbook.BiffVersion < 8, workbook.BiffVersion == 8);
+                case BIFFRECORDTYPE.FOOTER when frame.Length > 0:
+                    footer = XlsStringData.Read(frame, 0, workbook.BiffVersion < 8, workbook.BiffVersion == 8);
                     break;
                 case BIFFRECORDTYPE.CODENAME:
-                    metadata.CodeName = XlsStringData.Read(frame, 4, false, true).GetValue(metadata.Encoding);
+                    metadata.CodeName = XlsStringData.Read(frame, 0, false, true).GetValue(metadata.Encoding);
                     break;
             }
         }

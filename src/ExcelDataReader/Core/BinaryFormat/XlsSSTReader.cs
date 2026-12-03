@@ -27,14 +27,14 @@ internal sealed class XlsSSTReader
 
     private byte[] CurrentResult { get; set; } = [];
 
-    public void ReadStrings(XlsBiffFrame frame, int offset, bool continuation, ISharedStringSink sink, int maxStrings)
+    public void ReadStrings(BiffFrame frame, int offset, bool continuation, ISharedStringSink sink, int maxStrings)
     {
-        int end = frame.RecordSize + 4;
+        int end = frame.Length;
         if (offset == end || maxStrings == 0)
             return;
 
         if (continuation && _state == StringState.Data)
-            _isMultiByte = frame.ReadByteAt(offset++) != 0;
+            _isMultiByte = frame.ReadByte(offset++) != 0;
 
         int stringsRead = 0;
         while (stringsRead < maxStrings)
@@ -66,14 +66,14 @@ internal sealed class XlsSSTReader
                 int characters = Math.Min((end - offset) / (_isMultiByte ? 2 : 1), _remainingCharacters);
                 if (_isMultiByte)
                 {
-                    Buffer.BlockCopy(frame.Bytes, offset, CurrentResult, _resultOffset, characters * 2);
+                    Buffer.BlockCopy(frame.Bytes, frame.Offset + offset, CurrentResult, _resultOffset, characters * 2);
                     offset += characters * 2;
                 }
                 else
                 {
                     for (int i = 0; i < characters; i++)
                     {
-                        CurrentResult[_resultOffset + i * 2] = frame.Bytes[offset + i];
+                        CurrentResult[_resultOffset + i * 2] = frame.Bytes[frame.Offset + offset + i];
                         CurrentResult[_resultOffset + i * 2 + 1] = 0;
                     }
 
@@ -115,12 +115,12 @@ internal sealed class XlsSSTReader
         CurrentResult = [];
     }
 
-    private bool ReadHeader(XlsBiffFrame frame, ref int offset, int end)
+    private bool ReadHeader(BiffFrame frame, ref int offset, int end)
     {
         while (_headerBytes < _headerSize)
         {
             int count = Math.Min(end - offset, _headerSize - _headerBytes);
-            Buffer.BlockCopy(frame.Bytes, offset, _header, _headerBytes, count);
+            Buffer.BlockCopy(frame.Bytes, frame.Offset + offset, _header, _headerBytes, count);
             offset += count;
             _headerBytes += count;
             if (_headerBytes < _headerSize)

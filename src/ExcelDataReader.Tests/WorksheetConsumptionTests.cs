@@ -1,11 +1,11 @@
 using System.IO.Compression;
-using System.Reflection;
 using System.Text;
 using System.Xml;
 using ExcelDataReader.Core;
 using ExcelDataReader.Core.BinaryFormat;
 using ExcelDataReader.Core.OpenXmlFormat;
 using ExcelDataReader.Core.OpenXmlFormat.BinaryFormat;
+using ExcelDataReader.Core.OpenXmlFormat.Records;
 using ExcelDataReader.Core.OpenXmlFormat.XmlFormat;
 using ExcelDataReader.Exceptions;
 using ExcelDataReader.TestFixtures;
@@ -217,8 +217,8 @@ public class WorksheetConsumptionTests
         List<ushort> values = [];
         while (biffStream.ReadFrame(out var frame))
         {
-            ids.Add(frame.Id);
-            values.Add(frame.ReadUInt16(frame.Id == BIFFRECORDTYPE.WINDOW1 ? 10 : 0));
+            ids.Add(frame.XlsId);
+            values.Add(frame.ReadUInt16(frame.XlsId == BIFFRECORDTYPE.WINDOW1 ? 10 : 0));
         }
 
         Assert.That(ids, Is.EqualTo(new BIFFRECORDTYPE[] { BIFFRECORDTYPE.BOF, (BIFFRECORDTYPE)0x00F0, BIFFRECORDTYPE.WINDOW1, BIFFRECORDTYPE.IXFE, (BIFFRECORDTYPE)0x00F1 }));
@@ -371,10 +371,10 @@ public class WorksheetConsumptionTests
         using var transport = new XlsBiffStream(new MemoryStream(buffer.ToArray()));
         while (transport.ReadFrame(out var frame))
         {
-            if (frame.Id == BIFFRECORDTYPE.SST)
-                parser.ReadStrings(frame, 12, false, strings, 2);
-            else if (frame.Id == BIFFRECORDTYPE.CONTINUE)
-                parser.ReadStrings(frame, 4, true, strings, 2 - strings.Count);
+            if (frame.XlsId == BIFFRECORDTYPE.SST)
+                parser.ReadStrings(frame, 8, false, strings, 2);
+            else if (frame.XlsId == BIFFRECORDTYPE.CONTINUE)
+                parser.ReadStrings(frame, 0, true, strings, 2 - strings.Count);
         }
 
         parser.Flush(strings);
@@ -414,9 +414,38 @@ public class WorksheetConsumptionTests
         Assert.That(transport.ReadFrame(out _), Is.True);
         string value = XlsFormulaStringReader.ReadLegacy(transport, version, encoding);
         Assert.That(transport.ReadFrame(out var next), Is.True);
-        Assert.That(next.Id, Is.EqualTo((BIFFRECORDTYPE)0xf0));
+        Assert.That(next.XlsId, Is.EqualTo((BIFFRECORDTYPE)0xf0));
         Assert.That(next.ReadUInt16(0), Is.EqualTo(123));
         Assert.That(value, Is.EqualTo("A\u0439BC"));
+    }
+
+    [Test]
+    public void XlsFramesRetainIdAndPayloadBoundsAcrossBufferReuse()
+    {
+        using var buffer = new MemoryStream();
+        using (var writer = new BinaryWriter(buffer, Encoding.Unicode, leaveOpen: true))
+        {
+            XlsRecord(writer, 0xF0, data => data.Write(new byte[16]));
+            XlsRecord(writer, 0xF1, data => data.Write((ushort)0x1234));
+            XlsRecord(writer, 0xF2, data => data.Write((byte)0));
+        }
+
+        using var transport = new XlsBiffStream(new MemoryStream(buffer.ToArray()));
+        Assert.That(default(BiffFrame).IsValid, Is.False);
+        Assert.That(transport.ReadFrame(out var first), Is.True);
+        byte[] reused = first.Bytes;
+        Assert.That(first.XlsId, Is.EqualTo((BIFFRECORDTYPE)0xF0));
+        Assert.That(first.Length, Is.EqualTo(16));
+        Assert.That(transport.ReadFrame(out var second), Is.True);
+        Assert.That(second.Bytes, Is.SameAs(reused));
+        Assert.That(first.XlsId, Is.EqualTo((BIFFRECORDTYPE)0xF0));
+        Assert.That(first.Length, Is.EqualTo(16));
+        Assert.That(second.XlsId, Is.EqualTo((BIFFRECORDTYPE)0xF1));
+        Assert.That(second.Length, Is.EqualTo(2));
+        Assert.That(second.ReadUInt16(0), Is.EqualTo(0x1234));
+        Assert.That(second.ReadByte(1), Is.EqualTo(0x12));
+        Assert.Throws<ExcelReaderException>(() => second.ReadByte(2));
+        Assert.Throws<ExcelReaderException>(() => second.ReadUInt16(1));
     }
 
     [TestCase(2, false)]
@@ -463,7 +492,7 @@ public class WorksheetConsumptionTests
         if (unexpectedRecord)
         {
             Assert.That(transport.ReadFrame(out var next), Is.True);
-            Assert.That(next.Id, Is.EqualTo((BIFFRECORDTYPE)0xf0));
+            Assert.That(next.XlsId, Is.EqualTo((BIFFRECORDTYPE)0xf0));
             Assert.That(next.ReadUInt16(0), Is.EqualTo(123));
         }
         else
@@ -611,7 +640,6 @@ public class WorksheetConsumptionTests
     [TestCase(true)]
     public void XlsWorksheetTransportBorrowsAllRecordsThroughOneFrame(bool malformedPackedRange)
     {
-        var type = typeof(ExcelReaderFactory).Assembly.GetType("ExcelDataReader.Core.BinaryFormat.XlsBiffStream")!;
         byte[] bytes = XlsWorkbook(false);
         if (malformedPackedRange)
         {
@@ -626,38 +654,29 @@ public class WorksheetConsumptionTests
         }
 
         using var source = new MemoryStream(bytes);
-        using var transport = (IDisposable)type.GetConstructors().Single().Invoke([source, 0]);
-        var read = type.GetMethod("ReadFrame")!;
-        var bufferField = type.GetField("_frameBuffer", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var getBuffer = bufferField.FieldType.GetMethod("GetBuffer")!;
-        object[] arguments = [null];
+        using var transport = new XlsBiffStream(source);
         byte[] borrowed = null;
         int cellRecords = 0;
         int packedRecords = 0;
         ushort packedLastColumn = 0;
         int recordCount = 0;
-        while ((bool)read.Invoke(transport, arguments)!)
+        while (transport.ReadFrame(out var frame))
         {
-            object result = arguments[0]!;
-            Type resultType = result.GetType();
-            Assert.That(resultType.Name, Is.EqualTo("XlsBiffFrame"));
-            Assert.That(resultType.GetProperty("OwnedRecord"), Is.Null);
-            bool isCell = (bool)resultType.GetProperty("IsCell")!.GetValue(result)!;
             recordCount++;
-            var current = (byte[])getBuffer.Invoke(bufferField.GetValue(transport), [1])!;
+            var current = frame.Bytes;
             if (borrowed != null)
             {
                 Assert.That(current, Is.SameAs(borrowed));
             }
 
             borrowed = current;
-            if (isCell)
+            if (frame.IsCell)
                 cellRecords++;
 
-            if ((ushort)resultType.GetProperty("Id")!.GetValue(result)! == 0x00BD)
+            if (frame.XlsId == BIFFRECORDTYPE.MULRK)
             {
                 packedRecords++;
-                packedLastColumn = (ushort)resultType.GetProperty("LastColumnIndex")!.GetValue(result)!;
+                packedLastColumn = frame.LastColumnIndex;
             }
         }
 
@@ -665,7 +684,7 @@ public class WorksheetConsumptionTests
         Assert.That(cellRecords, Is.EqualTo(40));
         Assert.That(packedRecords, Is.EqualTo(1));
         Assert.That(packedLastColumn, Is.EqualTo(malformedPackedRange ? 42 : 1));
-        Assert.That(read.Invoke(transport, arguments), Is.False);
+        Assert.That(transport.ReadFrame(out _), Is.False);
         Assert.That(source.CanRead, Is.True);
     }
 
@@ -1168,7 +1187,7 @@ public class WorksheetConsumptionTests
         Assert.That(reader.Read(), Is.True);
         string owned = reader.GetString(4);
         Assert.That(reader.Read(), Is.True);
-        Assert.Throws<ArgumentOutOfRangeException>(() => reader.Read());
+        Assert.Throws<ExcelReaderException>(() => reader.Read());
         reader.Reset();
         Assert.That(reader.Read(), Is.True);
         Assert.That(reader.GetString(4), Is.EqualTo(owned));
@@ -1179,9 +1198,252 @@ public class WorksheetConsumptionTests
     {
         using var stream = new MemoryStream(BinaryWorkbook(
             new string('a', 2000), new string('b', 2000), malformedSecond: true, omitSheetDataBegin: true));
-        Assert.Throws<ArgumentOutOfRangeException>(() => ExcelReaderFactory.CreateReader(
+        Assert.Throws<ExcelReaderException>(() => ExcelReaderFactory.CreateReader(
             stream, new ExcelReaderConfiguration { SinglePassMode = true, LeaveOpen = true }));
         Assert.That(stream.CanRead, Is.True);
+    }
+
+    [TestCase(0x99, 0)]
+    [TestCase(0x9C, 11)]
+    [TestCase(0x9E, 27)]
+    public void BinaryWorkbookRejectsShortRecordsAfterLongRecord(int id, int length)
+    {
+        using var stream = BinaryRecords(writer =>
+        {
+            Record(writer, 0x7F, data => data.Write(new byte[64]));
+            Record(writer, (uint)id, data => data.Write(new byte[length]));
+        });
+        using var reader = new BiffWorkbookReader(stream, new Dictionary<string, string>());
+        Assert.Throws<ExcelReaderException>(() => reader.Load(new PartSink()));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void BinaryStylesRejectShortRecordAndOverflowingString(bool numberFormat)
+    {
+        using var stream = BinaryRecords(writer =>
+        {
+            Record(writer, 0x7F, data => data.Write(new byte[64]));
+            Record(writer, numberFormat ? 0x267u : 0x269u, _ => { });
+            Record(writer, numberFormat ? 0x2Cu : 0x2Fu, data =>
+            {
+                if (numberFormat)
+                {
+                    data.Write((ushort)1);
+                    data.Write(0x80000000u);
+                }
+                else
+                {
+                    data.Write(new byte[13]);
+                }
+            });
+        });
+        using var reader = new BiffStylesReader(stream);
+        Assert.Throws<ExcelReaderException>(() => reader.Load(new PartSink()));
+    }
+
+    [TestCase(false, 0x93, 22)]
+    [TestCase(true, 0x93, 22)]
+    [TestCase(false, 0x94, 15)]
+    [TestCase(true, 0x94, 15)]
+    [TestCase(false, 0x1E5, 8)]
+    [TestCase(true, 0x1E5, 8)]
+    [TestCase(false, 0x3C, 16)]
+    [TestCase(true, 0x3C, 16)]
+    [TestCase(false, 0x1DF, 1)]
+    [TestCase(true, 0x1DF, 1)]
+    [TestCase(false, 176, 15)]
+    [TestCase(true, 176, 15)]
+    [TestCase(false, 0, 11)]
+    [TestCase(true, 0, 11)]
+    public void BinaryWorksheetRejectsShortMetadataAndRows(bool scan, int id, int length)
+    {
+        using var stream = BinaryRecords(writer =>
+        {
+            Record(writer, 0x7F, data => data.Write(new byte[64]));
+            if (id == 0)
+                Record(writer, 0x91, _ => { });
+            Record(writer, (uint)id, data => data.Write(new byte[length]));
+        });
+        using var reader = new BiffWorksheetReader(stream, scan ? WorksheetReadMode.Scan : WorksheetReadMode.Materialize, new CommonWorkbook());
+        var handler = new CallbackRecorder([]);
+        Assert.Throws<ExcelReaderException>(() =>
+        {
+            while (reader.Consume(ref handler) == WorksheetReadStatus.Paused)
+            {
+            }
+        });
+    }
+
+    [TestCase(1, 7)]
+    [TestCase(2, 11)]
+    [TestCase(3, 8)]
+    [TestCase(4, 8)]
+    [TestCase(5, 15)]
+    [TestCase(6, 11)]
+    [TestCase(7, 11)]
+    [TestCase(8, 11)]
+    [TestCase(9, 15)]
+    [TestCase(10, 8)]
+    [TestCase(11, 8)]
+    [TestCase(0x3E, 12)]
+    public void BinaryWorksheetRejectsShortCells(int id, int length)
+    {
+        using var stream = BinaryRecords(writer =>
+        {
+            Record(writer, 0x7F, data => data.Write(new byte[64]));
+            Record(writer, 0x91, _ => { });
+            Record(writer, 0, data => RowHeader(data, 0, 0));
+            Record(writer, (uint)id, data => data.Write(new byte[length]));
+        });
+        using var reader = new BiffWorksheetReader(stream, WorksheetReadMode.Materialize, new CommonWorkbook());
+        var handler = new CallbackRecorder([]);
+        Assert.Throws<ExcelReaderException>(() =>
+        {
+            while (reader.Consume(ref handler) == WorksheetReadStatus.Paused)
+            {
+            }
+        });
+    }
+
+    [TestCase(2)]
+    [TestCase(5)]
+    [TestCase(6)]
+    [TestCase(7)]
+    [TestCase(0x3E)]
+    public void BinaryWorksheetScanRejectsShortCellCoordinates(int id)
+    {
+        using var stream = BinaryRecords(writer =>
+        {
+            Record(writer, 0x7F, data => data.Write(new byte[64]));
+            Record(writer, 0x91, _ => { });
+            Record(writer, (uint)id, data => data.Write(new byte[3]));
+        });
+        using var reader = new BiffWorksheetReader(stream, WorksheetReadMode.Scan, new CommonWorkbook());
+        var handler = new CallbackRecorder([]);
+        Assert.Throws<ExcelReaderException>(() =>
+        {
+            while (reader.Consume(ref handler) == WorksheetReadStatus.Paused)
+            {
+            }
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void BinaryWorksheetRetainsPendingRecordLengthAfterRowEndPause(bool scan)
+    {
+        using var stream = BinaryRecords(writer =>
+        {
+            Record(writer, 0x91, _ => { });
+            Record(writer, 0, data => RowHeader(data, 0, 0));
+            Record(writer, 0, data => data.Write(1));
+        });
+        using var reader = new BiffWorksheetReader(stream, scan ? WorksheetReadMode.Scan : WorksheetReadMode.Materialize, new CommonWorkbook());
+        var handler = default(RowEndPauseHandler);
+        Assert.That(reader.Consume(ref handler), Is.EqualTo(WorksheetReadStatus.Paused));
+        Assert.Throws<ExcelReaderException>(() => reader.Consume(ref handler));
+    }
+
+    [TestCase(0u)]
+    [TestCase(0x80000000u)]
+    [TestCase(uint.MaxValue)]
+    public void BinaryWorksheetChecksStringLengthWithoutOverflow(uint count)
+    {
+        using var stream = BinaryRecords(writer =>
+        {
+            Record(writer, 0x7F, data => data.Write(new byte[64]));
+            Record(writer, 6, data =>
+            {
+                data.Write(0);
+                data.Write(0);
+                data.Write(count);
+            });
+        });
+        using var reader = new BiffWorksheetReader(stream, WorksheetReadMode.Materialize, new CommonWorkbook());
+        var handler = new CallbackRecorder([]);
+        if (count == 0)
+            Assert.That(reader.Consume(ref handler), Is.EqualTo(WorksheetReadStatus.EndOfInput));
+        else
+            Assert.Throws<ExcelReaderException>(() => reader.Consume(ref handler));
+    }
+
+    [TestCase(1, false)]
+    [TestCase(2, true)]
+    public void BinaryWorksheetStringRequiresAllUtf16Bytes(int byteCount, bool valid)
+    {
+        using var stream = BinaryRecords(writer =>
+        {
+            Record(writer, 0x7F, data => data.Write(new byte[64]));
+            Record(writer, 0x91, _ => { });
+            Record(writer, 0, data => RowHeader(data, 0, 0));
+            Cell(writer, 6, 0, data =>
+            {
+                data.Write(1);
+                data.Write(new byte[byteCount]);
+            });
+        });
+        using var reader = new BiffWorksheetReader(stream, WorksheetReadMode.Materialize, new CommonWorkbook());
+        var handler = default(RowEndPauseHandler);
+        if (valid)
+            Assert.That(reader.Consume(ref handler), Is.EqualTo(WorksheetReadStatus.Paused));
+        else
+            Assert.Throws<ExcelReaderException>(() => reader.Consume(ref handler));
+    }
+
+    [TestCase(1u)]
+    [TestCase(0x80000000u)]
+    [TestCase(uint.MaxValue)]
+    public void BinaryWorkbookRejectsSheetNameBeyondRecord(uint count)
+    {
+        using var stream = BinaryRecords(writer =>
+        {
+            Record(writer, 0x7F, data => data.Write(new byte[64]));
+            Record(writer, 0x9C, data =>
+            {
+                data.Write(0);
+                data.Write(1);
+                data.Write(uint.MaxValue);
+                data.Write(count);
+            });
+        });
+        using var reader = new BiffWorkbookReader(stream, new Dictionary<string, string>());
+        Assert.Throws<ExcelReaderException>(() => reader.Load(new PartSink()));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void BinaryCommentAndHyperlinkStringsRejectOverflow(bool comment)
+    {
+        using var stream = BinaryRecords(writer =>
+        {
+            Record(writer, 0x7F, data => data.Write(new byte[64]));
+            if (comment)
+            {
+                Record(writer, 0x274, _ => { });
+                Record(writer, 0x276, _ => { });
+                Record(writer, 0x278, data => data.Write(0x80000000u));
+            }
+            else
+            {
+                Record(writer, 494, data =>
+                {
+                    data.Write(new byte[16]);
+                    data.Write(uint.MaxValue);
+                    data.Write(0x80000000u);
+                });
+            }
+        });
+        if (comment)
+        {
+            using var reader = new BiffCommentsReader(stream);
+            Assert.That(Assert.Throws<ExcelReaderException>(() => reader.Load())!.Message, Is.EqualTo("Invalid binary comment record."));
+        }
+        else
+        {
+            using var reader = new BiffHyperlinksReader(stream, new Dictionary<string, string>());
+            Assert.That(Assert.Throws<ExcelReaderException>(() => reader.Load())!.Message, Is.EqualTo("Invalid binary hyperlink record."));
+        }
     }
 
     internal static byte[] OrderingWorkbook(string format, OrderingRow[] rows, bool strict = false)
@@ -1527,6 +1789,14 @@ public class WorksheetConsumptionTests
         writer.Write(text);
     }
 
+    private static MemoryStream BinaryRecords(Action<BinaryWriter> write)
+    {
+        using var output = new MemoryStream();
+        using (var writer = new BinaryWriter(output, Encoding.UTF8, leaveOpen: true))
+            write(writer);
+        return new MemoryStream(output.ToArray());
+    }
+
     internal readonly struct OrderingRow(int index, int column, double? value, double height, bool hidden)
     {
         public int Index { get; } = index;
@@ -1538,6 +1808,31 @@ public class WorksheetConsumptionTests
         public double Height { get; } = height;
 
         public bool Hidden { get; } = hidden;
+    }
+
+    private struct RowEndPauseHandler : IWorksheetHandler
+    {
+        public WorksheetReadControl OnDimension(CellRange range) => WorksheetReadControl.Continue;
+
+        public WorksheetReadControl OnCodeName(string codeName) => WorksheetReadControl.Continue;
+
+        public WorksheetReadControl OnDefaultRowHeight(double? height) => WorksheetReadControl.Continue;
+
+        public WorksheetReadControl OnColumn(Column column) => WorksheetReadControl.Continue;
+
+        public WorksheetReadControl OnMergeCell(CellRange range) => WorksheetReadControl.Continue;
+
+        public WorksheetReadControl OnHeaderFooter(HeaderFooter headerFooter) => WorksheetReadControl.Continue;
+
+        public WorksheetReadControl OnSheetDataBegin() => WorksheetReadControl.Continue;
+
+        public WorksheetReadControl OnScanResult(int maxRowIndex, int maxColumnIndex) => WorksheetReadControl.Continue;
+
+        public WorksheetReadControl OnRow(int index, bool hidden, double? height) => WorksheetReadControl.Continue;
+
+        public WorksheetReadControl OnCell(in ExcelDataReader.Core.Cell cell) => WorksheetReadControl.Continue;
+
+        public WorksheetReadControl OnRowEnd() => WorksheetReadControl.Pause;
     }
 
     private struct CallbackRecorder(List<string> events) : IWorksheetHandler
@@ -1602,5 +1897,32 @@ public class WorksheetConsumptionTests
             throw new InvalidOperationException("Test callback failure.");
 
         public WorksheetReadControl OnRowEnd() => WorksheetReadControl.Continue;
+    }
+
+    private sealed class PartSink : IWorkbookPartSink, IStylesPartSink
+    {
+        public void SetDate1904(bool date1904)
+        {
+        }
+
+        public void AddSheet(SheetRecord sheet)
+        {
+        }
+
+        public void SetActiveSheet(int activeSheet)
+        {
+        }
+
+        public void AddExtendedFormat(ExtendedFormat format)
+        {
+        }
+
+        public void AddCellStyleExtendedFormat(ExtendedFormat format)
+        {
+        }
+
+        public void AddNumberFormat(int formatIndexInFile, string formatString)
+        {
+        }
     }
 }

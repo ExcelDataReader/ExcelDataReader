@@ -1,4 +1,4 @@
-namespace ExcelDataReader.Core.BinaryFormat;
+namespace ExcelDataReader.Core;
 
 internal struct BiffFrameBuffer(int minimumCapacity)
 {

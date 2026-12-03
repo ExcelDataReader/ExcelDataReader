@@ -7,7 +7,7 @@ internal sealed class XlsSheetInfo
 {
     private readonly XlsStringData _sheetName;
 
-    internal XlsSheetInfo(XlsBiffFrame frame, int biffVersion)
+    internal XlsSheetInfo(BiffFrame frame, int biffVersion)
     {
         StartOffset = frame.ReadUInt32(0x0);
         Type = (SheetType)frame.ReadByte(0x5);
@@ -15,11 +15,11 @@ internal sealed class XlsSheetInfo
 
         if (biffVersion == 8)
         {
-            _sheetName = XlsStringData.Read(frame, 10, true, true);
+            _sheetName = XlsStringData.Read(frame, 6, true, true);
         }
         else if (biffVersion == 5)
         {
-            _sheetName = XlsStringData.Read(frame, 10, true, false);
+            _sheetName = XlsStringData.Read(frame, 6, true, false);
         }
         else
         {

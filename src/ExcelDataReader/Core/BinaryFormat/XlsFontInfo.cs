@@ -7,7 +7,7 @@ internal sealed class XlsFontInfo
     private readonly ushort _codePage = 1252;
     private Encoding? _byteStringEncoding;
 
-    public XlsFontInfo(XlsBiffFrame frame, int biffVersion)
+    public XlsFontInfo(BiffFrame frame, int biffVersion)
     {
         if (biffVersion < 5)
             return;

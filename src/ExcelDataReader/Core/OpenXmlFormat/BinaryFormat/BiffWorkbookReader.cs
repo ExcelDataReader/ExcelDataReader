@@ -19,40 +19,40 @@ internal sealed class BiffWorkbookReader(Stream stream, Dictionary<string, strin
 
     public void Load(IWorkbookPartSink sink)
     {
-        while (TryReadFrame(out var buffer, out var recordId, out _))
+        while (TryReadFrame(out var frame))
         {
-            switch (recordId)
+            switch (frame.Id)
             {
                 case WorkbookPr:
-                    sink.SetDate1904((buffer[0] & 0x01) == 1);
+                    sink.SetDate1904((frame[0] & 0x01) == 1);
                     break;
                 case Sheet: // BrtBundleSh
-                    sink.AddSheet(ReadSheet(buffer));
+                    sink.AddSheet(ReadSheet(frame));
                     break;
                 case BrtBookView:
-                    sink.SetActiveSheet((int)GetDWord(buffer, 24));
+                    sink.SetActiveSheet((int)frame.ReadUInt32(24));
                     break;
             }
         }
     }
 
-    private SheetRecord ReadSheet(byte[] buffer)
+    private SheetRecord ReadSheet(BiffFrame frame)
     {
-        var state = (SheetVisibility)GetDWord(buffer, 0) switch
+        var state = (SheetVisibility)frame.ReadUInt32(0) switch
         {
             SheetVisibility.Hidden => "hidden",
             SheetVisibility.VeryHidden => "veryhidden",
             _ => "visible"
         };
 
-        uint id = GetDWord(buffer, 4);
+        uint id = frame.ReadUInt32(4);
 
-        uint offset = 8;
-        string? rid = GetNullableString(buffer, ref offset);
+        int offset = 8;
+        string? rid = GetNullableString(frame, ref offset);
 
         // Must be between 1 and 31 characters
-        uint nameLength = GetDWord(buffer, offset);
-        string name = GetString(buffer, offset + 4, nameLength);
+        uint nameLength = frame.ReadUInt32(offset);
+        string name = GetString(frame, offset + 4, nameLength);
 
         return new SheetRecord(name, id, rid, state, rid != null ? _worksheetRels.GetValueOrDefault(rid) : null);
     }

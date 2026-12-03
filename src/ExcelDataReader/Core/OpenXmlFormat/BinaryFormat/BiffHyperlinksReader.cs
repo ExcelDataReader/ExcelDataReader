@@ -11,26 +11,27 @@ internal sealed class BiffHyperlinksReader(Stream stream, IReadOnlyDictionary<st
     public HyperlinkStore Load()
     {
         var result = new HyperlinkStore();
-        while (TryReadFrame(out var buffer, out uint id, out uint length))
+        while (TryReadFrame(out var frame))
         {
-            if (id != BrtHLink)
+            if (frame.Id != BrtHLink)
                 continue;
 
-            uint offset = 0;
+            int length = frame.Length;
+            int offset = 0;
             Require(length >= 16);
-            uint fromRow = GetDWord(buffer, offset);
-            uint toRow = GetDWord(buffer, offset + 4);
-            uint fromColumn = GetDWord(buffer, offset + 8);
-            uint toColumn = GetDWord(buffer, offset + 12);
+            uint fromRow = frame.ReadUInt32(offset);
+            uint toRow = frame.ReadUInt32(offset + 4);
+            uint fromColumn = frame.ReadUInt32(offset + 8);
+            uint toColumn = frame.ReadUInt32(offset + 12);
             offset += 16;
             Require(fromRow <= toRow && toRow < 1048576 &&
                 fromColumn <= toColumn && toColumn < 16384);
             var range = new CellRange((int)fromColumn, (int)fromRow, (int)toColumn, (int)toRow);
 
-            string? relationshipId = ReadNullableWideString(buffer, length, ref offset);
-            string location = ReadWideString(buffer, length, ref offset);
-            string tooltip = ReadWideString(buffer, length, ref offset);
-            _ = ReadWideString(buffer, length, ref offset);
+            string? relationshipId = ReadNullableWideString(frame, length, ref offset);
+            string location = ReadWideString(frame, length, ref offset);
+            string tooltip = ReadWideString(frame, length, ref offset);
+            _ = ReadWideString(frame, length, ref offset);
             Require(offset == length);
 
             string? address;
@@ -53,38 +54,38 @@ internal sealed class BiffHyperlinksReader(Stream stream, IReadOnlyDictionary<st
         return result;
     }
 
-    private static string? ReadNullableWideString(byte[] buffer, uint length, ref uint offset)
+    private static string? ReadNullableWideString(BiffFrame frame, int length, ref int offset)
     {
         RequireRemaining(length, offset, 4);
-        uint characters = GetDWord(buffer, offset);
+        uint characters = frame.ReadUInt32(offset);
         offset += 4;
         if (characters == uint.MaxValue)
             return null;
         Require(characters <= 255);
-        string value = ReadCharacters(buffer, length, ref offset, characters);
+        string value = ReadCharacters(frame, length, ref offset, characters);
         Require(!value.Contains('\0'));
         return value;
     }
 
-    private static string ReadWideString(byte[] buffer, uint length, ref uint offset)
+    private static string ReadWideString(BiffFrame frame, int length, ref int offset)
     {
         RequireRemaining(length, offset, 4);
-        uint characters = GetDWord(buffer, offset);
+        uint characters = frame.ReadUInt32(offset);
         offset += 4;
         Require(characters != uint.MaxValue);
-        return ReadCharacters(buffer, length, ref offset, characters);
+        return ReadCharacters(frame, length, ref offset, characters);
     }
 
-    private static string ReadCharacters(byte[] buffer, uint length, ref uint offset, uint characters)
+    private static string ReadCharacters(BiffFrame frame, int length, ref int offset, uint characters)
     {
         Require(characters <= (length - offset) / 2);
-        int byteLength = checked((int)(characters * 2));
-        string value = Encoding.Unicode.GetString(buffer, checked((int)offset), byteLength);
-        offset += (uint)byteLength;
+        int byteLength = (int)characters * 2;
+        string value = Encoding.Unicode.GetString(frame.Bytes, frame.Offset + offset, byteLength);
+        offset += byteLength;
         return value;
     }
 
-    private static void RequireRemaining(uint length, uint offset, uint required) =>
+    private static void RequireRemaining(int length, int offset, int required) =>
         Require(offset <= length && required <= length - offset);
 
     private static void Require(bool condition)
