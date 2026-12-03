@@ -33,13 +33,13 @@ internal sealed class XorEncryption : EncryptionInfo
 
     public override byte[] GenerateSecretKey(string password)
     {
-        var passwordBytes = System.Text.Encoding.ASCII.GetBytes(password.Substring(0, Math.Min(password.Length, 15)));
+        var passwordBytes = System.Text.Encoding.ASCII.GetBytes(password[..Math.Min(password.Length, 15)]);
         return XorManaged.CreateXorArray_Method1(passwordBytes);
     }
 
     public override bool TryVerifyPassword(string password, [NotNullWhen(true)] out byte[]? secretKey)
     {
-        var passwordBytes = System.Text.Encoding.ASCII.GetBytes(password.Substring(0, Math.Min(password.Length, 15)));
+        var passwordBytes = System.Text.Encoding.ASCII.GetBytes(password[..Math.Min(password.Length, 15)]);
         var verifier = XorManaged.CreatePasswordVerifier_Method1(passwordBytes);
         secretKey = verifier == HashValue ? XorManaged.CreateXorArray_Method1(passwordBytes) : null;
         return secretKey != null;

@@ -348,7 +348,7 @@ internal sealed class SpreadsheetXmlWorksheetReader : IWorksheetReader
 
         const string fakeLeapDay = "1900-02-29";
         if (value.StartsWith(fakeLeapDay, StringComparison.Ordinal) &&
-            TimeSpan.TryParse(value.Substring(fakeLeapDay.Length).TrimStart('T'), CultureInfo.InvariantCulture, out var time))
+            TimeSpan.TryParse(value[fakeLeapDay.Length..].TrimStart('T'), CultureInfo.InvariantCulture, out var time))
         {
             // Validate the DateTime even when returning a duration, as on the ordinary date path.
             var date = new DateTime(1900, 2, 28).Add(time);

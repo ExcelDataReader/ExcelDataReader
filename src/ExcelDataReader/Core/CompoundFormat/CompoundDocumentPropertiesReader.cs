@@ -119,7 +119,7 @@ internal static class CompoundDocumentPropertiesReader
             throw new EndOfStreamException();
         string value = decoder.GetString(bytes);
         int terminator = value.IndexOf('\0');
-        return terminator >= 0 ? value.Substring(0, terminator) : value;
+        return terminator >= 0 ? value[..terminator] : value;
     }
 
     private static Encoding? GetEncoding(ushort codePage)

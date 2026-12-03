@@ -27,19 +27,19 @@ internal readonly struct BiffFrame(byte[] buffer, int offset, int length, uint i
     public byte ReadByte(int index) => this[index];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public ushort ReadUInt16(int index) => BinaryPrimitives.ReadUInt16LittleEndian(Payload.Slice(index));
+    public ushort ReadUInt16(int index) => BinaryPrimitives.ReadUInt16LittleEndian(Payload[index..]);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public short ReadInt16(int index) => BinaryPrimitives.ReadInt16LittleEndian(Payload.Slice(index));
+    public short ReadInt16(int index) => BinaryPrimitives.ReadInt16LittleEndian(Payload[index..]);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public uint ReadUInt32(int index) => BinaryPrimitives.ReadUInt32LittleEndian(Payload.Slice(index));
+    public uint ReadUInt32(int index) => BinaryPrimitives.ReadUInt32LittleEndian(Payload[index..]);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public int ReadInt32(int index) => BinaryPrimitives.ReadInt32LittleEndian(Payload.Slice(index));
+    public int ReadInt32(int index) => BinaryPrimitives.ReadInt32LittleEndian(Payload[index..]);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public long ReadInt64(int index) => BinaryPrimitives.ReadInt64LittleEndian(Payload.Slice(index));
+    public long ReadInt64(int index) => BinaryPrimitives.ReadInt64LittleEndian(Payload[index..]);
 
     public double ReadDouble(int index) => BitConverter.Int64BitsToDouble(ReadInt64(index));
 }

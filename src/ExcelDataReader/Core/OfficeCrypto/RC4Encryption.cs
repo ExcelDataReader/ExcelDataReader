@@ -73,7 +73,7 @@ internal sealed class RC4Encryption : EncryptionInfo
     private static byte[] GenerateSecretKey(string password, byte[] salt)
     {
         if (password.Length > 16)
-            password = password.Substring(0, 16);
+            password = password[..16];
         var h = CryptoHelpers.HashBytes(System.Text.Encoding.Unicode.GetBytes(password), HashIdentifier.MD5);
         Array.Resize(ref h, 5);
 
