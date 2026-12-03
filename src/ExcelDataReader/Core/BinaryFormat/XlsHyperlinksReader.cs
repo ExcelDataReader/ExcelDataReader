@@ -66,7 +66,7 @@ internal static class XlsHyperlinksReader
 
     private static bool TryReadHyperlink(BiffFrame frame, XlsWorksheet worksheet, out CellRange range, out string address)
     {
-        range = ReadRange(frame, 0, 8);
+        range = ReadRange(frame, 0);
         address = string.Empty;
         if (frame.Length < 32)
             throw InvalidRecord();
@@ -96,7 +96,6 @@ internal static class XlsHyperlinksReader
             }
             else
             {
-                RequireRange(frame, offset, 16, end);
                 var monikerClassId = ReadGuid(frame, offset);
                 offset += 16;
                 if (monikerClassId == UrlMonikerClassId)
@@ -122,17 +121,15 @@ internal static class XlsHyperlinksReader
     {
         if (frame.Length < 12 || frame.ReadUInt16(0) != (ushort)BIFFRECORDTYPE.QUICKTIP)
             throw InvalidRecord();
-        range = ReadRange(frame, 2, 10);
+        range = ReadRange(frame, 2);
         int stringBytes = frame.Length - 10;
         Require((stringBytes & 1) == 0 && stringBytes <= 512);
         Require(frame.ReadUInt16(frame.Length - 2) == 0);
         return Encoding.Unicode.GetString(frame.Bytes, frame.Offset + 10, stringBytes - 2);
     }
 
-    private static CellRange ReadRange(BiffFrame frame, int offset, int minimumSize)
+    private static CellRange ReadRange(BiffFrame frame, int offset)
     {
-        if (frame.Length < minimumSize)
-            throw InvalidRecord();
         int firstRow = frame.ReadUInt16(offset);
         int lastRow = frame.ReadUInt16(offset + 2);
         int firstColumn = frame.ReadUInt16(offset + 4);
@@ -147,7 +144,6 @@ internal static class XlsHyperlinksReader
         uint characterCount = ReadUInt32(frame, ref offset, end);
         Require(characterCount > 0 && characterCount <= (uint)((end - offset) / 2));
         int byteCount = (int)characterCount * 2;
-        RequireRange(frame, offset, byteCount, end);
         int contentBytes = byteCount - 2;
         Require(frame.ReadUInt16(offset + contentBytes) == 0);
         string value = Encoding.Unicode.GetString(frame.Bytes, frame.Offset + offset, contentBytes);
@@ -247,7 +243,8 @@ internal static class XlsHyperlinksReader
 
     private static ushort ReadUInt16(BiffFrame frame, ref int offset, int end)
     {
-        RequireRange(frame, offset, 2, end);
+        if (end != frame.Length)
+            RequireRange(frame, offset, 2, end);
         ushort value = frame.ReadUInt16(offset);
         offset += 2;
         return value;
@@ -255,7 +252,8 @@ internal static class XlsHyperlinksReader
 
     private static uint ReadUInt32(BiffFrame frame, ref int offset, int end)
     {
-        RequireRange(frame, offset, 4, end);
+        if (end != frame.Length)
+            RequireRange(frame, offset, 4, end);
         uint value = frame.ReadUInt32(offset);
         offset += 4;
         return value;

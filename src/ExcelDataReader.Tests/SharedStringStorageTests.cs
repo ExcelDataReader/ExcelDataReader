@@ -553,13 +553,14 @@ public class SharedStringStorageTests
             foreach (SharedStringStorageMode mode in Enum.GetValues(typeof(SharedStringStorageMode)))
             {
                 using var input = File.OpenRead(path);
-                var exception = Assert.Throws<ExcelReaderException>(() => ExcelReaderFactory.CreateReader(input, new ExcelReaderConfiguration
+                var exception = Assert.Throws(recordLength < 5 ? typeof(ArgumentOutOfRangeException) : typeof(ExcelReaderException), () => ExcelReaderFactory.CreateReader(input, new ExcelReaderConfiguration
                 {
                     SharedStringStorageMode = mode,
                     SharedStringSpillThreshold = Budget,
                     SharedStringTemporaryDirectory = directory,
                 }));
-                Assert.That(exception!.Message, Is.EqualTo("Error reading BIFF string - record size is too small."));
+                if (recordLength >= 5)
+                    Assert.That(exception!.Message, Is.EqualTo(Errors.ErrorBiffStringSize));
                 Assert.That(Directory.GetFiles(directory), Is.Empty);
             }
         }
@@ -585,6 +586,17 @@ public class SharedStringStorageTests
         reader.Load(sst);
         reader.Dispose();
         Assert.That(sst, Is.EqualTo(new[] { "ab" }));
+    }
+
+    [TestCase(0)]
+    [TestCase(4)]
+    public void XlsbStringRejectsTruncatedCount(int byteCount)
+    {
+        byte[] record = new byte[2 + byteCount];
+        record[0] = 0x13;
+        record[1] = (byte)byteCount;
+        using var reader = new BiffSharedStringsReader(new MemoryStream(record));
+        Assert.Throws<ArgumentOutOfRangeException>(() => reader.Load(new SharedStringTable()));
     }
 
     [Test]

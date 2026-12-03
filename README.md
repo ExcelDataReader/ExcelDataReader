@@ -448,7 +448,7 @@ Workbooks using Extensible Encryption remain unsupported. Recognized Extensible 
 
 ### Exceptions for malformed workbook content
 
-Some explicit checks for malformed XLS records and missing required encryption attributes now throw `ExcelReaderException` instead of `ArgumentException`, `IndexOutOfRangeException`, or `XmlException`. Update handlers that relied on those specific types. Other failures, including XML parsing and ZIP errors, can still throw standard .NET exceptions.
+Some explicit checks for malformed XLS records and missing required encryption attributes now throw `ExcelReaderException` instead of `ArgumentException`, `IndexOutOfRangeException`, or `XmlException`. Update handlers that relied on those specific types. Truncated XLS and XLSB record fields may throw `ArgumentOutOfRangeException` or `IndexOutOfRangeException`; other failures, including XML parsing and ZIP errors, can also throw standard .NET exceptions.
 
 ### `TransformValue` callback parameter types changed to nullable
 

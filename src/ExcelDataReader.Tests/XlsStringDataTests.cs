@@ -33,20 +33,16 @@ public class XlsStringDataTests
     }
 
     [Test]
-    public void FrameRangePreservesValidation()
+    public void FramePayloadChecksRanges()
     {
         var frame = new BiffFrame([0, 0, 3, 0, 1, 2, 3], 4, 3, 0);
-        Assert.DoesNotThrow(() => frame.EnsureRange(0, 3));
-
-        var negativeOffset = Assert.Throws<ArgumentException>(() => frame.EnsureRange(-1, 1));
-        var negativeCount = Assert.Throws<ArgumentException>(() => frame.EnsureRange(0, -1));
-        var truncated = Assert.Throws<ExcelReaderException>(() => frame.EnsureRange(1, 3));
-        Assert.Throws<ExcelReaderException>(() => frame.EnsureRange(int.MaxValue, int.MaxValue));
-        Assert.Throws<ArgumentException>(() => frame.ReadUInt32(-1));
-        Assert.Throws<ExcelReaderException>(() => frame.ReadInt64(int.MaxValue));
-        Assert.That(negativeOffset!.Message, Is.EqualTo(Errors.ErrorBiffRecordSize));
-        Assert.That(negativeCount!.Message, Is.EqualTo(Errors.ErrorBiffRecordSize));
-        Assert.That(truncated!.Message, Is.EqualTo(Errors.ErrorBiffRecordSize));
+        Assert.That(frame.Payload.Slice(0, 3).Length, Is.EqualTo(3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = frame.Payload.Slice(-1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = frame.Payload.Slice(0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = frame.Payload.Slice(1, 3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = frame.Payload.Slice(int.MaxValue, int.MaxValue));
+        Assert.Throws<ArgumentOutOfRangeException>(() => frame.ReadUInt32(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => frame.ReadInt64(int.MaxValue));
     }
 
     [TestCase(0)]
@@ -59,7 +55,24 @@ public class XlsStringDataTests
         Assert.That(frame.Id, Is.EqualTo(0x20001));
         Assert.That(frame.Length, Is.EqualTo(2));
         Assert.That(frame.ReadUInt16(0), Is.EqualTo(buffer[start] | (buffer[start + 1] << 8)));
-        Assert.Throws<ExcelReaderException>(() => frame.ReadByte(2));
-        Assert.Throws<ExcelReaderException>(() => frame.ReadUInt16(1));
+        Assert.Throws<IndexOutOfRangeException>(() => frame.ReadByte(2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => frame.ReadUInt16(1));
+    }
+
+    [Test]
+    public void FramePrimitiveReadsRespectPayloadEnd()
+    {
+        var frame = new BiffFrame(new byte[16], 4, 8, 0);
+        Assert.That(frame.ReadInt16(6), Is.Zero);
+        Assert.That(frame.ReadUInt32(4), Is.Zero);
+        Assert.That(frame.ReadInt32(4), Is.Zero);
+        Assert.That(frame.ReadInt64(0), Is.Zero);
+        Assert.That(frame.ReadDouble(0), Is.Zero);
+        Assert.Throws<IndexOutOfRangeException>(() => frame.ReadByte(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => frame.ReadInt16(7));
+        Assert.Throws<ArgumentOutOfRangeException>(() => frame.ReadUInt32(5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => frame.ReadInt32(5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => frame.ReadInt64(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => frame.ReadDouble(1));
     }
 }

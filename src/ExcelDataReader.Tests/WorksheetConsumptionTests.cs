@@ -444,8 +444,8 @@ public class WorksheetConsumptionTests
         Assert.That(second.Length, Is.EqualTo(2));
         Assert.That(second.ReadUInt16(0), Is.EqualTo(0x1234));
         Assert.That(second.ReadByte(1), Is.EqualTo(0x12));
-        Assert.Throws<ExcelReaderException>(() => second.ReadByte(2));
-        Assert.Throws<ExcelReaderException>(() => second.ReadUInt16(1));
+        Assert.Throws<IndexOutOfRangeException>(() => second.ReadByte(2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => second.ReadUInt16(1));
     }
 
     [TestCase(2, false)]
@@ -615,12 +615,63 @@ public class WorksheetConsumptionTests
             {
                 Assert.That(reader.Read(), Is.True);
                 Assert.That(reader.GetDouble(0), Is.EqualTo(42));
-                Assert.Throws<ExcelReaderException>(() => reader.Read());
+                Assert.Throws(legacyFormula ? typeof(ExcelReaderException) : typeof(IndexOutOfRangeException), () => reader.Read());
                 reader.Reset();
             }
         }
 
         Assert.That(source.CanRead, Is.True);
+    }
+
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void XlsLegacyLabelStaysWithinItsFrame(bool singlePass, bool truncated)
+    {
+        using var buffer = new MemoryStream();
+        using (var writer = new BinaryWriter(buffer, Encoding.Unicode, leaveOpen: true))
+        {
+            XlsRecord(writer, 0x809, data =>
+            {
+                data.Write((ushort)0x500);
+                data.Write((ushort)0x10);
+                data.Write(new byte[12]);
+            });
+            XlsRecord(writer, 0x203, data =>
+            {
+                data.Write(new byte[6]);
+                data.Write(42.0);
+            });
+            XlsRecord(writer, 0x204, data =>
+            {
+                data.Write((ushort)1);
+                data.Write(new byte[4]);
+                data.Write((ushort)(truncated ? 2 : 1));
+                data.Write((byte)'A');
+            });
+            XlsRecord(writer, 0xa, _ => { });
+        }
+
+        using var reader = ExcelReaderFactory.CreateBinaryReader(
+            new MemoryStream(buffer.ToArray()), new ExcelReaderConfiguration { SinglePassMode = singlePass });
+        if (truncated && !singlePass)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => reader.Read());
+            return;
+        }
+
+        Assert.That(reader.Read(), Is.True);
+        Assert.That(reader.GetDouble(0), Is.EqualTo(42));
+        if (truncated)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => reader.Read());
+        }
+        else
+        {
+            Assert.That(reader.Read(), Is.True);
+            Assert.That(reader.GetString(0), Is.EqualTo("A"));
+        }
     }
 
     [TestCase("xml")]
@@ -741,7 +792,7 @@ public class WorksheetConsumptionTests
             {
                 Assert.That(reader.Read(), Is.True);
                 Assert.That(reader.GetDouble(0), Is.EqualTo(0.25));
-                Assert.Throws<ExcelReaderException>(() => reader.Read());
+                Assert.Throws<ArgumentOutOfRangeException>(() => reader.Read());
                 reader.Reset();
                 Assert.That(reader.Read(), Is.True);
                 Assert.That(reader.GetDouble(0), Is.EqualTo(0.25));
@@ -1214,7 +1265,7 @@ public class WorksheetConsumptionTests
             Record(writer, (uint)id, data => data.Write(new byte[length]));
         });
         using var reader = new BiffWorkbookReader(stream, new Dictionary<string, string>());
-        Assert.Throws<ExcelReaderException>(() => reader.Load(new PartSink()));
+        Assert.Throws(id == 0x99 ? typeof(IndexOutOfRangeException) : typeof(ArgumentOutOfRangeException), () => reader.Load(new PartSink()));
     }
 
     [TestCase(false)]
@@ -1239,7 +1290,7 @@ public class WorksheetConsumptionTests
             });
         });
         using var reader = new BiffStylesReader(stream);
-        Assert.Throws<ExcelReaderException>(() => reader.Load(new PartSink()));
+        Assert.Throws(numberFormat ? typeof(ExcelReaderException) : typeof(IndexOutOfRangeException), () => reader.Load(new PartSink()));
     }
 
     [TestCase(false, 0x93, 22)]
@@ -1267,7 +1318,7 @@ public class WorksheetConsumptionTests
         });
         using var reader = new BiffWorksheetReader(stream, scan ? WorksheetReadMode.Scan : WorksheetReadMode.Materialize, new CommonWorkbook());
         var handler = new CallbackRecorder([]);
-        Assert.Throws<ExcelReaderException>(() =>
+        Assert.Throws(id is 0x1E5 or 0x3C or 0 ? typeof(IndexOutOfRangeException) : typeof(ArgumentOutOfRangeException), () =>
         {
             while (reader.Consume(ref handler) == WorksheetReadStatus.Paused)
             {
@@ -1298,7 +1349,7 @@ public class WorksheetConsumptionTests
         });
         using var reader = new BiffWorksheetReader(stream, WorksheetReadMode.Materialize, new CommonWorkbook());
         var handler = new CallbackRecorder([]);
-        Assert.Throws<ExcelReaderException>(() =>
+        Assert.Throws(id is 3 or 4 or 10 or 11 ? typeof(IndexOutOfRangeException) : typeof(ArgumentOutOfRangeException), () =>
         {
             while (reader.Consume(ref handler) == WorksheetReadStatus.Paused)
             {
@@ -1321,7 +1372,7 @@ public class WorksheetConsumptionTests
         });
         using var reader = new BiffWorksheetReader(stream, WorksheetReadMode.Scan, new CommonWorkbook());
         var handler = new CallbackRecorder([]);
-        Assert.Throws<ExcelReaderException>(() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
         {
             while (reader.Consume(ref handler) == WorksheetReadStatus.Paused)
             {
@@ -1342,7 +1393,7 @@ public class WorksheetConsumptionTests
         using var reader = new BiffWorksheetReader(stream, scan ? WorksheetReadMode.Scan : WorksheetReadMode.Materialize, new CommonWorkbook());
         var handler = default(RowEndPauseHandler);
         Assert.That(reader.Consume(ref handler), Is.EqualTo(WorksheetReadStatus.Paused));
-        Assert.Throws<ExcelReaderException>(() => reader.Consume(ref handler));
+        Assert.Throws<IndexOutOfRangeException>(() => reader.Consume(ref handler));
     }
 
     [TestCase(0u)]
@@ -1444,6 +1495,79 @@ public class WorksheetConsumptionTests
             using var reader = new BiffHyperlinksReader(stream, new Dictionary<string, string>());
             Assert.That(Assert.Throws<ExcelReaderException>(() => reader.Load())!.Message, Is.EqualTo("Invalid binary hyperlink record."));
         }
+    }
+
+    [TestCase(true, 0)]
+    [TestCase(true, 3)]
+    [TestCase(false, 0)]
+    [TestCase(false, 3)]
+    public void BinaryMetadataRejectsTruncatedStringLengths(bool comment, int byteCount)
+    {
+        using var stream = BinaryRecords(writer =>
+        {
+            Record(writer, 0x7F, data => data.Write(new byte[64]));
+            if (comment)
+            {
+                Record(writer, 0x274, _ => { });
+                Record(writer, 0x276, _ => { });
+                Record(writer, 0x278, data => data.Write(new byte[byteCount]));
+            }
+            else
+            {
+                Record(writer, 494, data =>
+                {
+                    data.Write(new byte[16]);
+                    data.Write(new byte[byteCount]);
+                });
+            }
+        });
+
+        if (comment)
+        {
+            using var reader = new BiffCommentsReader(stream);
+            Assert.Throws<ArgumentOutOfRangeException>(() => reader.Load());
+        }
+        else
+        {
+            using var reader = new BiffHyperlinksReader(stream, new Dictionary<string, string>());
+            Assert.Throws<ArgumentOutOfRangeException>(() => reader.Load());
+        }
+    }
+
+    [Test]
+    public void BinaryHyperlinkRejectsTruncatedRange()
+    {
+        using var stream = BinaryRecords(writer =>
+        {
+            Record(writer, 0x7F, data => data.Write(new byte[64]));
+            Record(writer, 494, data => data.Write(new byte[15]));
+        });
+        using var reader = new BiffHyperlinksReader(stream, new Dictionary<string, string>());
+        Assert.Throws<ArgumentOutOfRangeException>(() => reader.Load());
+    }
+
+    [Test]
+    public void BinaryCommentRejectsTruncatedRunCount()
+    {
+        using var stream = BinaryRecords(writer =>
+        {
+            Record(writer, 0x7F, data => data.Write(new byte[64]));
+            Record(writer, 0x274, _ => { });
+            Record(writer, 0x276, _ => { });
+            Record(writer, 0x278, data => data.Write(0));
+            Record(writer, 0x277, _ => { });
+            Record(writer, 0x279, _ => { });
+            Record(writer, 0x27B, data => data.Write(new byte[36]));
+            Record(writer, 0x27D, data =>
+            {
+                data.Write((byte)1);
+                data.Write(1);
+                data.Write((ushort)'A');
+                data.Write((ushort)0);
+            });
+        });
+        using var reader = new BiffCommentsReader(stream);
+        Assert.Throws<ArgumentOutOfRangeException>(() => reader.Load());
     }
 
     internal static byte[] OrderingWorkbook(string format, OrderingRow[] rows, bool strict = false)

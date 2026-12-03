@@ -23,20 +23,6 @@ internal static class ThrowHelper
 
     [DoesNotReturn]
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void ThrowBiffRecordSizeArgument()
-    {
-        throw new ArgumentException(Errors.ErrorBiffRecordSize);
-    }
-
-    [DoesNotReturn]
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void ThrowBiffRecordSize()
-    {
-        throw new ExcelReaderException(Errors.ErrorBiffRecordSize);
-    }
-
-    [DoesNotReturn]
-    [MethodImpl(MethodImplOptions.NoInlining)]
     public static void ThrowInvalidBiffRecordSize()
     {
         throw new ExcelReaderException(Errors.ErrorBiffRecordSizeInvalid);

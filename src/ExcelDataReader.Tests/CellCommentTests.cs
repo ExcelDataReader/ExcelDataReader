@@ -195,6 +195,19 @@ public sealed class CellCommentTests
 
     [TestCase(false)]
     [TestCase(true)]
+    public void Biff8RejectsTruncatedAuthor(bool singlePass)
+    {
+        using var reader = ExcelReaderFactory.CreateReader(
+            new MemoryStream(CreateXls(8, "text", truncatedAuthor: true)),
+            new ExcelReaderConfiguration { SinglePassMode = singlePass });
+        Assert.That(reader.Read(), Is.True);
+        Assert.Throws<ArgumentOutOfRangeException>(() => reader.GetComment(0));
+        Assert.That(reader.Read(), Is.True);
+        Assert.That(reader.GetDouble(0), Is.EqualTo(1));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
     public void SpreadsheetMlBlankNotesGapsAndResultChanges(bool singlePass)
     {
         const string xml = """
@@ -527,7 +540,7 @@ public sealed class CellCommentTests
         return buffer.ToArray();
     }
 
-    private static byte[] CreateXls(int version, string text, bool malformed = false)
+    private static byte[] CreateXls(int version, string text, bool malformed = false, bool truncatedAuthor = false)
     {
         using var buffer = new MemoryStream();
         using var writer = new BinaryWriter(buffer);
@@ -597,7 +610,7 @@ public sealed class CellCommentTests
                 data.Write((ushort)0);
                 data.Write((ushort)0);
                 data.Write((ushort)(malformed ? 99 : 7));
-                data.Write((ushort)Author.Length);
+                data.Write((ushort)(Author.Length + (truncatedAuthor ? 1 : 0)));
                 data.Write((byte)1);
                 data.Write(Encoding.Unicode.GetBytes(Author));
                 data.Write((byte)0);

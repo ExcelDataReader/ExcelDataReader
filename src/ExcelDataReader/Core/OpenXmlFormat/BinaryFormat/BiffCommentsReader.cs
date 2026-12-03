@@ -66,7 +66,8 @@ internal sealed class BiffCommentsReader(Stream stream) : BiffReader(stream)
                     Require(state == State.Comment && !hasText && length >= 9 && (frame[0] & 3) == 1);
                     text = ReadText(frame, 1);
                     int runsOffset = 5 + ((int)frame.ReadUInt32(1) * 2);
-                    Require(length >= runsOffset + 4 && (length - runsOffset - 4) % 4 == 0 && frame.ReadUInt32(runsOffset) == (length - runsOffset - 4) / 4);
+                    uint runs = frame.ReadUInt32(runsOffset);
+                    Require((length - runsOffset - 4) % 4 == 0 && runs == (length - runsOffset - 4) / 4);
                     hasText = true;
                     break;
                 case 0x27C: // BrtEndComment
@@ -92,7 +93,6 @@ internal sealed class BiffCommentsReader(Stream stream) : BiffReader(stream)
 
     private static string ReadText(BiffFrame frame, int offset)
     {
-        Require(frame.Length >= offset + 4);
         uint characters = frame.ReadUInt32(offset);
         Require(characters <= (frame.Length - offset - 4) / 2);
         return Helpers.ConvertEscapeChars(Encoding.Unicode.GetString(frame.Bytes, frame.Offset + offset + 4, (int)characters * 2));

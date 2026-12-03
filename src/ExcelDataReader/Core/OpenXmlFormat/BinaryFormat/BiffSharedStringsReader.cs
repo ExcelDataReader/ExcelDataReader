@@ -18,8 +18,6 @@ internal sealed class BiffSharedStringsReader(Stream stream) : BiffReader(stream
                 continue;
 
             // Flags byte, character count and UTF-16 text; trailing rich text and phonetic data are ignored.
-            if (frame.Length < 1 + 4)
-                ThrowHelper.ThrowBiffStringSize();
             uint length = frame.ReadUInt32(1);
             if (length > (frame.Length - (1 + 4)) / 2)
                 ThrowHelper.ThrowBiffStringSize();

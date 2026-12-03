@@ -26,11 +26,8 @@ internal static class XlsCommentsReader
                         break;
                     }
 
-                    Require(frame.Length >= 11);
                     int count = frame.ReadUInt16(8);
                     bool wide = (frame.ReadByte(10) & 1) != 0;
-                    int size = count * (wide ? 2 : 1);
-                    Require(size <= frame.Length - 11);
                     var authorText = new StringBuilder(count);
                     AppendCharacters(authorText, frame, 11, count, wide);
                     string author = authorText.ToString();
@@ -100,7 +97,6 @@ internal static class XlsCommentsReader
 
     private static void ReadLegacyNote(XlsBiffStream stream, BiffFrame frame, Encoding encoding, Dictionary<long, CellCommentThread> result)
     {
-        Require(frame.Length >= 6);
         int row = frame.ReadUInt16(0);
         Require(row != ushort.MaxValue);
         int column = frame.ReadUInt16(2);

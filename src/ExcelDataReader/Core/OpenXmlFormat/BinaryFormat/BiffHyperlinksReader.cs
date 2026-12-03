@@ -18,7 +18,6 @@ internal sealed class BiffHyperlinksReader(Stream stream, IReadOnlyDictionary<st
 
             int length = frame.Length;
             int offset = 0;
-            Require(length >= 16);
             uint fromRow = frame.ReadUInt32(offset);
             uint toRow = frame.ReadUInt32(offset + 4);
             uint fromColumn = frame.ReadUInt32(offset + 8);
@@ -56,7 +55,6 @@ internal sealed class BiffHyperlinksReader(Stream stream, IReadOnlyDictionary<st
 
     private static string? ReadNullableWideString(BiffFrame frame, int length, ref int offset)
     {
-        RequireRemaining(length, offset, 4);
         uint characters = frame.ReadUInt32(offset);
         offset += 4;
         if (characters == uint.MaxValue)
@@ -69,7 +67,6 @@ internal sealed class BiffHyperlinksReader(Stream stream, IReadOnlyDictionary<st
 
     private static string ReadWideString(BiffFrame frame, int length, ref int offset)
     {
-        RequireRemaining(length, offset, 4);
         uint characters = frame.ReadUInt32(offset);
         offset += 4;
         Require(characters != uint.MaxValue);
@@ -84,9 +81,6 @@ internal sealed class BiffHyperlinksReader(Stream stream, IReadOnlyDictionary<st
         offset += byteLength;
         return value;
     }
-
-    private static void RequireRemaining(int length, int offset, int required) =>
-        Require(offset <= length && required <= length - offset);
 
     private static void Require(bool condition)
     {
