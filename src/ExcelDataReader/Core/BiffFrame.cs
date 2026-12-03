@@ -44,7 +44,12 @@ internal readonly struct BiffFrame(byte[] buffer, int offset, int length, uint i
         return BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(offset + index));
     }
 
-    public short ReadInt16(int index) => unchecked((short)ReadUInt16(index));
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public short ReadInt16(int index)
+    {
+        EnsureRange(index, sizeof(short));
+        return BinaryPrimitives.ReadInt16LittleEndian(buffer.AsSpan(offset + index));
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public uint ReadUInt32(int index)
