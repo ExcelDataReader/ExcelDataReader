@@ -623,31 +623,38 @@ public class WorksheetConsumptionTests
         Assert.That(source.CanRead, Is.True);
     }
 
-    [TestCase(false, false)]
-    [TestCase(false, true)]
-    [TestCase(true, false)]
-    [TestCase(true, true)]
-    public void XlsLegacyLabelStaysWithinItsFrame(bool singlePass, bool truncated)
+    [TestCase(2, false, false)]
+    [TestCase(2, false, true)]
+    [TestCase(2, true, false)]
+    [TestCase(2, true, true)]
+    [TestCase(5, false, false)]
+    [TestCase(5, false, true)]
+    [TestCase(5, true, false)]
+    [TestCase(5, true, true)]
+    public void XlsLegacyLabelStaysWithinItsFrame(int version, bool singlePass, bool truncated)
     {
         using var buffer = new MemoryStream();
         using (var writer = new BinaryWriter(buffer, Encoding.Unicode, leaveOpen: true))
         {
-            XlsRecord(writer, 0x809, data =>
+            XlsRecord(writer, version == 2 ? (ushort)9 : (ushort)0x809, data =>
             {
                 data.Write((ushort)0x500);
                 data.Write((ushort)0x10);
-                data.Write(new byte[12]);
+                data.Write(new byte[version == 2 ? 0 : 12]);
             });
-            XlsRecord(writer, 0x203, data =>
+            XlsRecord(writer, version == 2 ? (ushort)3 : (ushort)0x203, data =>
             {
-                data.Write(new byte[6]);
+                data.Write(new byte[version == 2 ? 7 : 6]);
                 data.Write(42.0);
             });
-            XlsRecord(writer, 0x204, data =>
+            XlsRecord(writer, version == 2 ? (ushort)4 : (ushort)0x204, data =>
             {
                 data.Write((ushort)1);
-                data.Write(new byte[4]);
-                data.Write((ushort)(truncated ? 2 : 1));
+                data.Write(new byte[version == 2 ? 5 : 4]);
+                if (version == 2)
+                    data.Write((byte)(truncated ? 2 : 1));
+                else
+                    data.Write((ushort)(truncated ? 2 : 1));
                 data.Write((byte)'A');
             });
             XlsRecord(writer, 0xa, _ => { });
@@ -657,7 +664,7 @@ public class WorksheetConsumptionTests
             new MemoryStream(buffer.ToArray()), new ExcelReaderConfiguration { SinglePassMode = singlePass });
         if (truncated && !singlePass)
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => reader.Read());
+            Assert.That(Assert.Throws<ExcelReaderException>(() => reader.Read())!.Message, Is.EqualTo(Errors.ErrorBiffStringSize));
             return;
         }
 
@@ -665,7 +672,7 @@ public class WorksheetConsumptionTests
         Assert.That(reader.GetDouble(0), Is.EqualTo(42));
         if (truncated)
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => reader.Read());
+            Assert.That(Assert.Throws<ExcelReaderException>(() => reader.Read())!.Message, Is.EqualTo(Errors.ErrorBiffStringSize));
         }
         else
         {

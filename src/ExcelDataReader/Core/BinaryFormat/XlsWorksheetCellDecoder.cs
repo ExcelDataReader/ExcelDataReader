@@ -143,7 +143,8 @@ internal sealed class XlsWorksheetCellDecoder(XlsWorksheet worksheet)
         Encoding encoding = GetEncoding(style);
         offset += frame.XlsId == BIFFRECORDTYPE.LABEL_V2 ? 1 : 2;
         int count = characterCount * (Helpers.IsSingleByteEncoding(encoding) ? 1 : 2);
-        _ = frame.Payload.Slice(offset, count);
+        if (frame.Length - offset < count)
+            ThrowHelper.ThrowBiffStringSize();
         return encoding.GetString(frame.Bytes, frame.Offset + offset, count);
     }
 
