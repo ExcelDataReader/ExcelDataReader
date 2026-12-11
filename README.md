@@ -357,6 +357,17 @@ See also:
 - https://github.com/andersnm/ExcelNumberFormat
 - https://www.nuget.org/packages/ExcelNumberFormat
 
+### Excel's 1900 date system
+
+When a numeric cell is converted to `DateTime` in a workbook using the 1900
+date system, serials from 0 up to (but excluding) 1 map to December 31, 1899.
+Serial 60 stands for Excel's fictitious February 29, 1900. Since `DateTime`
+cannot represent that date, serials 59 and 60 both map to February 28, 1900,
+with their fractional parts retained as the time of day. For example, 59.5 and
+60.5 both become noon on February 28, 1900.
+
+The converted date alone cannot distinguish these source serials.
+
 ## Upgrading from 3.x to 4.0
 
 ### Cell access after the last row
