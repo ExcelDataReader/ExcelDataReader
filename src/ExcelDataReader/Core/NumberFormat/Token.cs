@@ -35,8 +35,20 @@ internal readonly record struct Token(int Start, int Length)
         };
     }
 
-    public bool IsDurationPart(string source) =>
-        Length >= 2 && source[Start] == '[' && source[Start + 1] is 'h' or 'H' or 'm' or 'M' or 's' or 'S';
+    public bool IsDurationPart(string source)
+    {
+        // Elapsed time repeats one letter: [h], [mm], [sss]. Other brackets such as [Magenta] are not durations.
+        if (Length < 3 || source[Start] != '[' || source[Start + 1] is not ('h' or 'H' or 'm' or 'M' or 's' or 'S'))
+            return false;
+
+        for (int i = Start + 2; i < Start + Length - 1; i++)
+        {
+            if (!Helpers.EqualsAsciiIgnoreCase(source[i], source[Start + 1]))
+                return false;
+        }
+
+        return true;
+    }
 
     public bool IsDigit09(string source) => Length == 1 && char.IsAsciiDigit(source[Start]);
 
