@@ -35,7 +35,10 @@ public class FormatReaderTest
     [TestCase("aa", false)]
     [TestCase("bbbb", true)]
     [TestCase("BB", true)]
-    [TestCase("[Hanything]", true)]
+    [TestCase("[Hanything]", false)]
+    [TestCase("[Hh]", true)]
+    [TestCase("[sss]", true)]
+    [TestCase("[Magenta]", false)]
     [TestCase("[Red]", false)]
     public void DateTokensMatchAsciiCaseOnly(string source, bool expected)
     {
@@ -142,6 +145,14 @@ public class FormatReaderTest
     [TestCase("0\\b", true, false, false)]
     [TestCase("0\"b\"", true, false, false)]
     [TestCase("[Blue]0", true, false, false)]
+    [TestCase("[Magenta]0.00", true, false, false)]
+    [TestCase("[MAGENTA]#,##0", true, false, false)]
+    [TestCase("0.00;[Magenta]-0.00", true, false, false)]
+    [TestCase("[Magenta][h]:mm", true, false, true)]
+    [TestCase("[hhh]:mm", true, false, true)]
+    [TestCase("[mmm]:ss", true, false, true)]
+    [TestCase("[sss]", true, false, true)]
+    [TestCase("[Hh]:mm", true, false, true)]
     public void FormatClassification_PreservesEndOfInputAndSections(string text, bool valid, bool date, bool duration)
     {
         var format = new NumberFormatString(text);
@@ -175,6 +186,8 @@ public class FormatReaderTest
     [TestCase("0;yyyy;[>0][h]:mm", 1, (int)SectionType.Number)]
     [TestCase("0;yyyy;[>0][h]:mm", -1, (int)SectionType.Date)]
     [TestCase("0;yyyy;[>0][h]:mm", 0, (int)SectionType.Duration)]
+    [TestCase("[Magenta]0.00", 1.5, (int)SectionType.Number)]
+    [TestCase("0.00;[Magenta]-0.00", -1.5, (int)SectionType.Number)]
     public void SectionSelectionPreservesConditions(string text, double value, int expected)
     {
         Assert.That(new NumberFormatString(text).GetSection(value)?.Type, Is.EqualTo((SectionType)expected));
