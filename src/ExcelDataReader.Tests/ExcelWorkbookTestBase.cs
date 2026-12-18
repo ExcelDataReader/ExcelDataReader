@@ -4,6 +4,31 @@ public abstract class ExcelWorkbookTestBase : ExcelTestBase
 {
     [TestCase(false)]
     [TestCase(true)]
+    public void Issue797_EraYearFormatsReturnDates(bool singlePass)
+    {
+        using var reader = OpenReader(OpenFixtureStream("Issue797_EraYearFormats"), new ExcelReaderConfiguration { SinglePassMode = singlePass });
+
+        foreach (var format in new[] { "e", "ee", "[$-411]e", "[$-411]ggge" })
+        {
+            Assert.That(reader.Read(), Is.True);
+            Assert.That(reader.GetString(0), Is.EqualTo(format));
+            Assert.That(reader.GetValue(1), Is.EqualTo(new DateTime(2019, 4, 30, 6, 0, 0)));
+            Assert.That(reader.GetValue(2), Is.EqualTo(new DateTime(2019, 5, 1, 6, 0, 0)));
+            Assert.That(reader.GetValue(3), Is.EqualTo(new DateTime(2024, 1, 15, 6, 0, 0)));
+        }
+
+        foreach (var format in new[] { "General", "0.00E+00", "0\\e", "0\"e\"" })
+        {
+            Assert.That(reader.Read(), Is.True);
+            Assert.That(reader.GetString(0), Is.EqualTo(format));
+            Assert.That(reader.GetValue(1), Is.TypeOf<double>().And.EqualTo(43585.25));
+            Assert.That(reader.GetValue(2), Is.TypeOf<double>().And.EqualTo(43586.25));
+            Assert.That(reader.GetValue(3), Is.TypeOf<double>().And.EqualTo(45306.25));
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
     public void Issue788_PreservesDateAndDurationPrecision(bool singlePass)
     {
         using var reader = OpenReader(OpenFixtureStream("Issue788_Precision"), new ExcelReaderConfiguration { SinglePassMode = singlePass });
