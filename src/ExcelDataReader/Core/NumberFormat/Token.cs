@@ -28,6 +28,7 @@ internal readonly record struct Token(int Start, int Length)
         return source[Start] switch
         {
             'y' or 'Y' or 'm' or 'M' or 'd' or 'D' or 's' or 'S' or 'h' or 'H' or 'b' or 'B' => true,
+            'e' or 'E' => !IsExponent(source),
             'g' or 'G' => !IsGeneral(source),
             'a' or 'A' => EqualsIgnoreCase(source, "am/pm") || EqualsIgnoreCase(source, "a/p") || IsDayOfWeek(source),
             '[' => IsDurationPart(source),

@@ -7,7 +7,8 @@ namespace ExcelDataReader.Tests;
 
 public class FormatReaderCharacterizationTest
 {
-    // Frozen outcomes from 5f675d4, updated for [>=] normalization.
+    // Frozen outcomes from 5f675d4, updated for [>=] normalization and era years.
+    // In \General only G is escaped, leaving two unescaped e tokens.
     // Includes edge cases, section combinations, and seed-765 generated formats.
     private const string SnapshotName =
 #if NETFRAMEWORK
