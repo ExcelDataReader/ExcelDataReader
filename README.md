@@ -357,6 +357,44 @@ See also:
 - https://github.com/andersnm/ExcelNumberFormat
 - https://www.nuget.org/packages/ExcelNumberFormat
 
+### Reading XLSX dates from both date systems
+
+For a date-formatted numeric cell, ExcelDataReader uses the workbook's date system when returning a `DateTime`. Use `GetDateTime` for these cells and check `IsDBNull` before reading an optional date.
+
+Download the [1900 workbook](https://spreadsheettoapp.ai/examples/delivery-dates-1900.xlsx) and the [1904 workbook](https://spreadsheettoapp.ai/examples/delivery-dates-1904.xlsx) into the same directory. The first due date is stored as 46419 and 44957 respectively. Both readers produce the same calendar dates.
+
+```c#
+using System.Globalization;
+using System.Text;
+using ExcelDataReader;
+
+Encoding.RegisterProvider(CodePagesEncodingProvider.Instance); // For version 3.x on modern .NET.
+
+foreach (string path in new[] { "delivery-dates-1900.xlsx", "delivery-dates-1904.xlsx" })
+{
+    using var stream = File.OpenRead(path);
+    using var reader = ExcelReaderFactory.CreateReader(stream);
+    reader.Read(); // Skip the header in these sample files.
+
+    Console.WriteLine(Path.GetFileName(path));
+    while (reader.Read())
+    {
+        string date = reader.IsDBNull(2)
+            ? "No date"
+            : reader.GetDateTime(2).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        Console.WriteLine($"{reader.GetString(0)}: {date}");
+    }
+}
+```
+
+Both files print these dates after the file name:
+
+```text
+DEL-101: 2027-02-01
+DEL-102: 2027-01-02
+DEL-103: No date
+```
+
 ## Upgrading from 3.x to 4.0
 
 ### Cell access after the last row
