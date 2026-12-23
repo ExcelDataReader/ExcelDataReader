@@ -40,7 +40,7 @@ internal sealed class XmlWorkbookReader(XmlReader reader, Dictionary<string, str
             if (reader.IsStartElement(ElementWorkbookProperties, _nsSpreadsheetMl))
             {
                 // Workbook VBA CodeName: reader.GetAttribute("codeName");
-                bool date1904 = reader.GetAttribute("date1904") is "1" or "true";
+                bool date1904 = XmlReaderHelper.GetBooleanAttribute(reader, "date1904");
                 sink.SetDate1904(date1904);
                 reader.Skip();
             }

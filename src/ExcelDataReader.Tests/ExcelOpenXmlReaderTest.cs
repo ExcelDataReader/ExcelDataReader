@@ -544,6 +544,35 @@ public class ExcelOpenXmlReaderTest : ExcelOpenXmlReaderBase
         Assert.That(actualRowsHeights, Is.EqualTo(expectedRowHeights));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void BooleanAttributesWrittenAsTrueOrFalse(bool singlePass)
+    {
+        // Saved by LibreOffice, which writes hidden="true" where Excel writes hidden="1".
+        // Row 3 is hidden, row 4 is filtered out, column B has a custom width and column C is hidden.
+        using var reader = OpenReader(OpenStream("LibreOfficeHiddenRowsAndColumns"), new ExcelReaderConfiguration { SinglePassMode = singlePass });
+        var rowHeights = new List<double>();
+        while (reader.Read())
+        {
+            rowHeights.Add(reader.RowHeight);
+            if (rowHeights.Count != 2)
+                continue;
+
+            var cells = new[] { 0, 1, 3 }.Select(reader.GetCellStyle).Select(style => (style.Locked, style.Hidden));
+            Assert.That(cells, Is.EqualTo(new[] { (true, false), (false, false), (true, true) }));
+        }
+
+        Assert.That(rowHeights, Is.EqualTo(new[] { 12.8, 12.8, 0, 0, 12.8 }));
+        Assert.That(Enumerable.Range(0, reader.FieldCount).Select(reader.GetColumnWidth), Is.EqualTo(new[] { 8.43, 25.95, 0, 8.43 }));
+
+        // The header and footer come after the rows and are not available in single-pass mode.
+        if (!singlePass)
+        {
+            Assert.That(reader.HeaderFooter?.HasDifferentFirst, Is.True);
+            Assert.That(reader.HeaderFooter?.HasDifferentOddEven, Is.True);
+        }
+    }
+
     [Test]
     public void Issue461_Format14WithEnUsCultureReturnsCorrectFormatString()
     {
