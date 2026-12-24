@@ -133,19 +133,17 @@ internal sealed class XmlWorksheetReader(XmlReader reader, WorksheetReadMode mod
                                 _rowIndex++;
 
                             _scanMaxRowIndex = Math.Max(_scanMaxRowIndex, _rowIndex);
-                            int hidden = 0;
+                            bool hidden = false;
                             double? height = null;
                             if (mode == WorksheetReadMode.Materialize)
                             {
-#pragma warning disable CA1806 // Do not ignore method results
-                                int.TryParse(_reader.GetAttribute(AHidden), out hidden);
-#pragma warning restore CA1806 // Do not ignore method results
+                                hidden = XmlReaderHelper.GetBooleanAttribute(_reader, AHidden);
                                 height = double.TryParse(_reader.GetAttribute(AHt), NumberStyles.Any, CultureInfo.InvariantCulture, out var ahtValue) ? Math.Abs(ahtValue) : null;
                             }
 
                             _pendingRowContents = true;
                             _rowOpen = true;
-                            if (handler.OnRow(_rowIndex, hidden != 0, height) == WorksheetReadControl.Pause)
+                            if (handler.OnRow(_rowIndex, hidden, height) == WorksheetReadControl.Pause)
                                 return WorksheetReadStatus.Paused;
 
                             continue ReadRows;
@@ -290,13 +288,13 @@ internal sealed class XmlWorksheetReader(XmlReader reader, WorksheetReadMode mod
                 var min = _reader.GetAttribute(AMin);
                 var max = _reader.GetAttribute(AMax);
                 var width = _reader.GetAttribute(AWidth);
-                var customWidth = _reader.GetAttribute(ACustomWidth);
-                var hidden = _reader.GetAttribute(AHidden);
+                var customWidth = XmlReaderHelper.GetBooleanAttribute(_reader, ACustomWidth);
+                var hidden = XmlReaderHelper.GetBooleanAttribute(_reader, AHidden);
 
                 var maxVal = int.TryParse(max, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedMax) ? parsedMax : 0;
                 var minVal = int.TryParse(min, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedMin) ? parsedMin : 0;
                 double.TryParse(width, NumberStyles.Float, CultureInfo.InvariantCulture, out double widthVal);
-                var column = new Column(minVal - 1, maxVal - 1, hidden == "1", customWidth == "1" ? widthVal : null);
+                var column = new Column(minVal - 1, maxVal - 1, hidden, customWidth ? widthVal : null);
                 _reader.Skip();
                 if (handler.OnColumn(column) == WorksheetReadControl.Pause)
                     return WorksheetReadStatus.Paused;
@@ -341,8 +339,8 @@ internal sealed class XmlWorksheetReader(XmlReader reader, WorksheetReadMode mod
 
     private HeaderFooter? ReadHeaderFooter(string nsSpreadsheetMl)
     {
-        var differentFirst = _reader.GetAttribute(ADifferentFirst) == "1";
-        var differentOddEven = _reader.GetAttribute(ADifferentOddEven) == "1";
+        var differentFirst = XmlReaderHelper.GetBooleanAttribute(_reader, ADifferentFirst);
+        var differentOddEven = XmlReaderHelper.GetBooleanAttribute(_reader, ADifferentOddEven);
 
         if (!XmlReaderHelper.ReadFirstContent(_reader))
             return null;

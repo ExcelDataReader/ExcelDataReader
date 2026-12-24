@@ -28,4 +28,8 @@ internal static class XmlReaderHelper
         xmlReader.Skip();
         return true;
     }
+
+    // An xsd:boolean is either 1/0 (Excel) or true/false (LibreOffice, Apache POI).
+    public static bool GetBooleanAttribute(XmlReader xmlReader, string name)
+        => xmlReader.GetAttribute(name) is "1" or "true";
 }

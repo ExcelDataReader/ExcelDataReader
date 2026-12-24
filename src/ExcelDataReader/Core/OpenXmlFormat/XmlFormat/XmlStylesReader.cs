@@ -149,8 +149,8 @@ internal sealed class XmlStylesReader(XmlReader reader)
                 }
                 else if (reader.IsStartElement(NProtection, nsSpreadsheetMl))
                 {
-                    locked = reader.GetAttribute(ALocked) == "1";
-                    hidden = reader.GetAttribute(AHidden) == "1";
+                    locked = XmlReaderHelper.GetBooleanAttribute(reader, ALocked);
+                    hidden = XmlReaderHelper.GetBooleanAttribute(reader, AHidden);
                     reader.Skip();
                 }
                 else if (!XmlReaderHelper.SkipContent(reader))
