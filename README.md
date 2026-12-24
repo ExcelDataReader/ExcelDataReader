@@ -32,6 +32,8 @@ ExcelDataReader 2.x was distributed as a single package. Starting with version 3
 
 Both packages support .NET Framework 4.6.2, .NET Standard 2.0 and 2.1, and .NET 10 or later.
 
+The examples in this README target ExcelDataReader 4.0. While 4.0 is in preview, add `--prerelease` to either command below. For version 3.9.0, see the [corresponding examples](https://github.com/ExcelDataReader/ExcelDataReader/blob/v3.9.0/README.md).
+
 Install the `ExcelDataReader` base package to use the low-level reader interface:
 
 ```sh
