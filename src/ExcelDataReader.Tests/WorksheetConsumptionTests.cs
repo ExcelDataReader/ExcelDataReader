@@ -501,6 +501,41 @@ public class WorksheetConsumptionTests
         }
     }
 
+    [TestCase((ushort)0x221)]
+    [TestCase((ushort)0x236)]
+    public void XlsFormulaStringFollowsArrayOrTableRecord(ushort record)
+    {
+        using var buffer = new MemoryStream();
+        using (var writer = new BinaryWriter(buffer, Encoding.Unicode, leaveOpen: true))
+        {
+            XlsRecord(writer, 0x809, data =>
+            {
+                data.Write((ushort)0x600);
+                data.Write((ushort)0x10);
+                data.Write(new byte[12]);
+            });
+            XlsRecord(writer, 6, data =>
+            {
+                data.Write(new byte[12]);
+                data.Write((ushort)0xffff);
+                data.Write(new byte[8]);
+            });
+            XlsRecord(writer, record, data => data.Write(new byte[16]));
+            XlsRecord(writer, 0x207, data =>
+            {
+                data.Write((ushort)4);
+                data.Write((byte)0);
+                data.Write(Encoding.ASCII.GetBytes("Pear"));
+            });
+            XlsRecord(writer, 0xa, _ => { });
+        }
+
+        buffer.Position = 0;
+        using var reader = ExcelReaderFactory.CreateBinaryReader(buffer);
+        Assert.That(reader.Read(), Is.True);
+        Assert.That(reader.GetValue(0), Is.EqualTo("Pear"));
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void XlsFormulaStringContinuesWithEncodingChangesAndLeavesTheNextCellReadable(bool singlePass)

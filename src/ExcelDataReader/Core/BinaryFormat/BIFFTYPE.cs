@@ -159,6 +159,8 @@ internal enum BIFFRECORDTYPE : ushort
 
     ARRAY = 0x0221, // Range of cells for multi-cell formula
 
+    TABLE = 0x0236, // Range of cells for a data table
+
     RK = 0x027E, // RK-format numeric cell
 
     MULRK = 0x00BD, // Equivalent of up to 256 RK cells
