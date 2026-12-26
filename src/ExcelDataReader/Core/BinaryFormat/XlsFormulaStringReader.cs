@@ -54,7 +54,9 @@ internal static class XlsFormulaStringReader
     {
         if (!stream.ReadFrame(out frame))
             return false;
-        if (frame.XlsId == BIFFRECORDTYPE.SHAREDFMLA && !stream.ReadFrame(out frame))
+
+        // The first cell of an array formula, a data table or a shared formula has one more record before its text.
+        if (frame.XlsId is BIFFRECORDTYPE.ARRAY or BIFFRECORDTYPE.TABLE or BIFFRECORDTYPE.SHAREDFMLA && !stream.ReadFrame(out frame))
             return false;
         return frame.XlsId is BIFFRECORDTYPE.STRING or BIFFRECORDTYPE.STRING_OLD;
     }
