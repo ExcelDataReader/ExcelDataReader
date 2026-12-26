@@ -256,6 +256,10 @@ internal sealed class XlsWorksheetReader : IWorksheetReader
             {
                 ixfe = frame.ReadUInt16(0);
             }
+            else
+            {
+                _stream.TrySkipEmbeddedChart(frame);
+            }
         }
     }
 
@@ -383,6 +387,9 @@ internal sealed class XlsWorksheetReader : IWorksheetReader
                 _pendingColumn = frame.ColumnIndex;
                 return;
             }
+
+            if (!_firstRecord && _stream.TrySkipEmbeddedChart(frame))
+                continue;
 
             if (frame.XlsId == BIFFRECORDTYPE.EOF || (frame.XlsId == BIFFRECORDTYPE.BOF && !_firstRecord))
             {

@@ -13,10 +13,23 @@ internal static class XlsCommentsReader
         var notes = new Dictionary<int, (int Row, int Column, string Author)>();
         var texts = new Dictionary<int, string>();
         int objectId = -1;
+        var isFirstRecord = true;
         while (stream.ReadFrame(out var frame))
         {
             if (frame.XlsId == BIFFRECORDTYPE.EOF)
                 break;
+
+            if (!isFirstRecord)
+            {
+                if (stream.TrySkipEmbeddedChart(frame))
+                    continue;
+
+                // Some workbooks omit EOF before beginning another substream.
+                if (frame.XlsId == BIFFRECORDTYPE.BOF)
+                    break;
+            }
+
+            isFirstRecord = false;
             switch (frame.XlsId)
             {
                 case BIFFRECORDTYPE.NOTE:
