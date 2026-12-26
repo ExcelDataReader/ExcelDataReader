@@ -536,6 +536,45 @@ public class WorksheetConsumptionTests
         Assert.That(reader.GetValue(0), Is.EqualTo("Pear"));
     }
 
+    [Test]
+    public void ArrayFormulasReturnText(
+        [Values("ArrayFormulaText.xls", "ArrayFormulaText.xlsx")] string file,
+        [Values(false, true)] bool singlePass)
+    {
+        // C1:C3 has {=UPPER(A1:A3)}, and B4 has {=INDEX(A1:A3,MATCH(MAX(B1:B3),B1:B3,0))}.
+        object[][] expected =
+        [
+            ["Apple", 1.2, "APPLE"],
+            ["Pear", 2.5, "PEAR"],
+            ["Plum", 1.9, "PLUM"],
+            ["Most expensive", "Pear", "end"],
+        ];
+        using var reader = ExcelReaderFactory.CreateReader(Configuration.GetTestWorkbook(file), new ExcelReaderConfiguration { SinglePassMode = singlePass });
+        foreach (var row in expected)
+        {
+            Assert.That(reader.Read(), Is.True);
+            Assert.That(new[] { reader.GetValue(0), reader.GetValue(1), reader.GetValue(2) }, Is.EqualTo(row));
+        }
+
+        Assert.That(reader.Read(), Is.False);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void XlsDataTablesReturnText(bool singlePass)
+    {
+        // B1 has =IF(A1>5,"large","small"), and B2:B4 is a data table with A1 as its input cell.
+        object[][] expected = [[1D, "small"], [4D, "small"], [7D, "large"], [9D, "large"]];
+        using var reader = ExcelReaderFactory.CreateReader(Configuration.GetTestWorkbook("DataTableText.xls"), new ExcelReaderConfiguration { SinglePassMode = singlePass });
+        foreach (var row in expected)
+        {
+            Assert.That(reader.Read(), Is.True);
+            Assert.That(new[] { reader.GetValue(0), reader.GetValue(1) }, Is.EqualTo(row));
+        }
+
+        Assert.That(reader.Read(), Is.False);
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void XlsFormulaStringContinuesWithEncodingChangesAndLeavesTheNextCellReadable(bool singlePass)
