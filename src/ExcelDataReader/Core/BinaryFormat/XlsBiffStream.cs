@@ -90,6 +90,30 @@ internal sealed class XlsBiffStream : IDisposable
         return false;
     }
 
+    /// <summary>
+    /// Skips a chart embedded in a worksheet if the frame is its BOF record. The chart is a substream
+    /// of its own, and the worksheet continues after the EOF record of the chart. If that record is
+    /// missing, the chart ends at the next BOF record, which is left for the next read.
+    /// </summary>
+    public bool TrySkipEmbeddedChart(BiffFrame frame)
+    {
+        if (frame.XlsId != BIFFRECORDTYPE.BOF || frame.Length < 4 || (BIFFTYPE)frame.ReadUInt16(2) != BIFFTYPE.Chart)
+            return false;
+
+        while (true)
+        {
+            var recordOffset = Position;
+            if (!ReadFrame(out var skipped) || skipped.XlsId == BIFFRECORDTYPE.EOF)
+                return true;
+
+            if (skipped.XlsId == BIFFRECORDTYPE.BOF)
+            {
+                Position = recordOffset;
+                return true;
+            }
+        }
+    }
+
     public void Dispose()
     {
         _frameBuffer.Clear();

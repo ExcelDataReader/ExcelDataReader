@@ -28,10 +28,23 @@ internal static class XlsHyperlinksReader
 
         var hyperlinks = new List<(CellRange Range, string Address)>();
         var tooltips = new Dictionary<CellRange, string>();
+        var isFirstRecord = true;
         while (stream.ReadFrame(out var frame))
         {
             if (frame.XlsId == BIFFRECORDTYPE.EOF)
                 break;
+
+            if (!isFirstRecord)
+            {
+                if (stream.TrySkipEmbeddedChart(frame))
+                    continue;
+
+                // Some workbooks omit EOF before beginning another substream.
+                if (frame.XlsId == BIFFRECORDTYPE.BOF)
+                    break;
+            }
+
+            isFirstRecord = false;
 
             switch (frame.XlsId)
             {

@@ -758,6 +758,23 @@ public class ExcelBinaryReaderTest : ExcelWorkbookTestBase
     }
 
     [Test]
+    public void MetadataAfterEmbeddedChartIsRead()
+    {
+        // The worksheet has an embedded chart before its MERGECELLS, HLINK and CODENAME records.
+        using var reader = ExcelReaderFactory.CreateBinaryReader(Configuration.GetTestWorkbook("Issue321.xls"));
+        Assert.That(reader.CodeName, Is.EqualTo("Hoja29"));
+        Assert.That(reader.MergeCells, Has.Length.EqualTo(117));
+        Assert.That(reader.MergeCells, Does.Contain(new CellRange(1, 6, 202, 6)));
+        Assert.That(reader.MergeCells, Does.Contain(new CellRange(4, 75, 5, 75)));
+
+        for (int i = 0; i <= 65; i++)
+            Assert.That(reader.Read(), Is.True);
+        Assert.That(reader.GetHyperlink(8)?.Address, Is.EqualTo("mailto:manuel.sauceda@bch.hn"));
+        Assert.That(reader.GetHyperlink(52)?.Address, Is.EqualTo("mailto:dania.mendez@bch.hn"));
+        Assert.That(reader.GetHyperlink(9), Is.Null);
+    }
+
+    [Test]
     public void Issue368_Header()
     {
         // This reads a specially crafted XLS which loads in Excel:

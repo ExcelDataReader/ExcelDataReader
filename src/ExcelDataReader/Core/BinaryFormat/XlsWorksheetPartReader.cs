@@ -60,6 +60,9 @@ internal sealed class XlsWorksheetPartReader(
             if (frame.XlsId == BIFFRECORDTYPE.EOF)
                 break;
 
+            if (biffStream.TrySkipEmbeddedChart(frame))
+                continue;
+
             // Some workbooks omit EOF before beginning another substream.
             if (frame.XlsId == BIFFRECORDTYPE.BOF && !isFirstRecord)
                 break;
