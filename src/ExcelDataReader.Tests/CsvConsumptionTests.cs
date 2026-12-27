@@ -98,6 +98,27 @@ public class CsvConsumptionTests
         }
     }
 
+    [TestCase(0)]
+    [TestCase(1)]
+    public void SpaceSeparatorPreservesEmptyFieldsWhenTrimming(int analyzeRows)
+    {
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(" \tleft\t  \"a b\" "));
+        using var reader = ExcelReaderFactory.CreateCsvReader(stream, new ExcelReaderConfiguration
+        {
+            AutodetectSeparators = [" "],
+            AnalyzeInitialCsvRows = analyzeRows,
+        });
+
+        Assert.That(reader.FieldCount, Is.EqualTo(5));
+        Assert.That(reader.Read(), Is.True);
+        Assert.That(reader.GetString(0), Is.Empty);
+        Assert.That(reader.GetString(1), Is.EqualTo("left"));
+        Assert.That(reader.GetString(2), Is.Empty);
+        Assert.That(reader.GetString(3), Is.EqualTo("a b"));
+        Assert.That(reader.GetString(4), Is.Empty);
+        Assert.That(reader.Read(), Is.False);
+    }
+
     [TestCase(null)]
     [TestCase("")]
     [TestCase("a\r")]
