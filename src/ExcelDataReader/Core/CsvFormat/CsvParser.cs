@@ -14,7 +14,6 @@ internal sealed class CsvParser
     private readonly char? _quoteChar;
     private readonly char? _escapeChar;
     private readonly bool _trimWhiteSpace;
-    private readonly bool _trimTabs;
     private readonly Decoder _decoder;
     private readonly char[] _chars = new char[1024];
     private readonly StringBuilder? _value;
@@ -60,7 +59,6 @@ internal sealed class CsvParser
         }
 
         _separator = separator[0];
-        _trimTabs = separator != "\t";
         _quoteChar = quoteChar;
         _escapeChar = escapeChar;
         _trimWhiteSpace = trimWhiteSpace;
@@ -394,5 +392,5 @@ internal sealed class CsvParser
         _value?.Append(c);
     }
 
-    private bool IsWhitespace(char c) => c == ' ' || (_trimTabs && c == '\t');
+    private bool IsWhitespace(char c) => (c is ' ' or '\t') && (_delimiter != null || c != _separator);
 }
