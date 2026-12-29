@@ -53,8 +53,8 @@ internal sealed class BiffStylesReader(Stream stream) : BiffReader(stream)
                             frame.ReadUInt16(0),
                             frame.ReadUInt16(4),
                             frame.ReadUInt16(2),
-                            (frame[13] & 0x10000) != 0,
-                            (frame[13] & 0x100000) != 0,
+                            (frame[13] & 0x10) != 0,
+                            (frame[13] & 0x20) != 0,
                             (int)(uint)frame[11],
                             (HorizontalAlignment)(frame[12] & 0b111),
                             (VerticalAlignment)(frame[12] >> 3 & 0b111));
