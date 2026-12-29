@@ -27,6 +27,17 @@ public class ExcelOpenXmlBinaryReaderTest : ExcelOpenXmlReaderBase
         Assert.That(excelReader.Dimension.ToColumn, Is.EqualTo(7));
     }
 
+    [Test]
+    public void CellProtection()
+    {
+        // Saved by Excel. The cells are: default, unlocked, hidden formula, unlocked with hidden formula.
+        using var reader = OpenReader("CellProtection");
+        Assert.That(reader.Read(), Is.True);
+
+        var styles = Enumerable.Range(0, 4).Select(reader.GetCellStyle).Select(style => (style.Locked, style.Hidden));
+        Assert.That(styles, Is.EqualTo(new[] { (true, false), (false, false), (true, true), (false, true) }));
+    }
+
     /// <inheritdoc />
     protected override Stream OpenStream(string name)
     {
