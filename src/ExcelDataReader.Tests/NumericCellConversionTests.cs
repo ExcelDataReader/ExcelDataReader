@@ -114,6 +114,17 @@ public class NumericCellConversionTests
             Assert.That(reader.GetString(0), Is.EqualTo(value));
     }
 
+    [TestCase("1", true)]
+    [TestCase("true", true)]
+    [TestCase("0", false)]
+    [TestCase("false", false)]
+    public void XmlBooleanCellsAcceptBothSpellings(string value, bool expected)
+    {
+        using var reader = OpenXmlCell(value, "b");
+        Assert.That(reader.Read(), Is.True);
+        Assert.That(reader.GetValue(0), Is.TypeOf<bool>().And.EqualTo(expected));
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void NumericValuesPreserveTheirOriginalType(bool date1904)

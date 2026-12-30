@@ -184,7 +184,7 @@ internal sealed class XmlWorksheetReader(XmlReader reader, WorksheetReadMode mod
             case NStr:
                 return new DecodedCellValue(Helpers.ConvertEscapeChars(rawValue), CellValueKind.FormattedString);
             case "b":
-                return new DecodedCellValue(rawValue == "1");
+                return new DecodedCellValue(rawValue is "1" or "true");
             case "d":
                 if (DateTime.TryParseExact(rawValue, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.AllowLeadingWhite | DateTimeStyles.AllowTrailingWhite, out var date))
                     return new DecodedCellValue(date);
