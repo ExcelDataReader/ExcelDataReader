@@ -1179,6 +1179,29 @@ public class ExcelBinaryReaderTest : ExcelWorkbookTestBase
         Assert.That(excelReader.Dimension.ToColumn, Is.EqualTo(7));
     }
 
+    [Test]
+    public void MergedCellsPastRow32768()
+    {
+        using var reader = OpenReader("MergedCellHighRows");
+
+        Assert.That(reader.MergeCells, Is.EqualTo(new CellRange[]
+        {
+            new(0, 0, 0, 1),
+            new(0, 32767, 0, 32768),
+            new(0, 65534, 0, 65535),
+        }));
+
+        var table = reader.AsDataSet(new ExcelDataSetConfiguration
+        {
+            ConfigureDataTable = _ => new ExcelDataTableConfiguration { FillMergedCellsValue = true },
+        }).Tables[0];
+
+        Assert.That(table.Rows, Has.Count.EqualTo(65536));
+        Assert.That(table.Rows[1].ItemArray, Is.EqualTo(new object[] { "first", 2 }));
+        Assert.That(table.Rows[32768].ItemArray, Is.EqualTo(new object[] { "middle", 4 }));
+        Assert.That(table.Rows[65535].ItemArray, Is.EqualTo(new object[] { "last", 6 }));
+    }
+
     public void Read_XlsExcel20()
     {
         using var stream = Configuration.GetTestWorkbook(Path.Combine("xls", "SIMPLE.XLS"));
