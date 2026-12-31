@@ -142,7 +142,7 @@ internal sealed class BiffWorksheetReader(Stream stream, WorksheetReadMode mode,
 
             case SheetFormatPr:
                 {
-                    double? defaultHeight = (frame[8] & 0b1000) != 0 ? frame.ReadUInt16(6) : null;
+                    double? defaultHeight = (frame[8] & 0b1) != 0 ? frame.ReadUInt16(6) / 20.0 : null;
                     control = handler.OnDefaultRowHeight(defaultHeight);
                     return true;
                 }
