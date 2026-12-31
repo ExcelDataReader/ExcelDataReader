@@ -1403,6 +1403,26 @@ public class WorksheetConsumptionTests
         Assert.Throws<IndexOutOfRangeException>(() => reader.Consume(ref handler));
     }
 
+    // Bit 0 (fUnsynced) marks the default height as set; bit 3 (fExDsc) is a thick bottom border.
+    [TestCase(0x0000, 15, false)]
+    [TestCase(0x0000, 15, true)]
+    [TestCase(0x0001, 18, false)]
+    [TestCase(0x0001, 18, true)]
+    [TestCase(0x0008, 15, false)]
+    [TestCase(0x0008, 15, true)]
+    [TestCase(0x0009, 18, false)]
+    [TestCase(0x0009, 18, true)]
+    public void BinaryWorksheetReadsDefaultRowHeightInPoints(int flags, double expected, bool singlePass)
+    {
+        using var reader = ExcelReaderFactory.CreateOpenXmlReader(new MemoryStream(BinaryWorkbook("first", "second", sheetFormat: (360, (ushort)flags))), new ExcelReaderConfiguration { SinglePassMode = singlePass });
+        var heights = new List<double>();
+        while (reader.Read())
+            heights.Add(reader.RowHeight);
+
+        // The middle row is not stored, so it uses the default height.
+        Assert.That(heights, Is.EqualTo(new[] { 24, expected, 0 }));
+    }
+
     [TestCase(0u)]
     [TestCase(0x80000000u)]
     [TestCase(uint.MaxValue)]
@@ -1799,7 +1819,7 @@ public class WorksheetConsumptionTests
         writer.Write(buffer.ToArray());
     }
 
-    private static byte[] BinaryWorkbook(string first, string second, bool malformedSecond = false, bool omitSheetDataBegin = false, bool reverseRows = false)
+    private static byte[] BinaryWorkbook(string first, string second, bool malformedSecond = false, bool omitSheetDataBegin = false, bool reverseRows = false, (ushort Twips, ushort Flags)? sheetFormat = null)
     {
         using var buffer = new MemoryStream();
         using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
@@ -1841,6 +1861,19 @@ public class WorksheetConsumptionTests
 
             using (var writer = new BinaryWriter(archive.CreateEntry("xl/worksheets/sheet1.bin").Open()))
             {
+                if (sheetFormat is { } format)
+                {
+                    // BrtWsFmtInfo: dxGCol, cchDefColWidth, miyDefRwHeight, flags and outline levels.
+                    Record(writer, 0x1E5, data =>
+                    {
+                        data.Write(uint.MaxValue);
+                        data.Write((ushort)8);
+                        data.Write(format.Twips);
+                        data.Write(format.Flags);
+                        data.Write((ushort)0);
+                    });
+                }
+
                 if (!omitSheetDataBegin)
                     Record(writer, 0x91, _ => { });
                 Record(writer, 0, data => RowHeader(data, reverseRows ? 2 : 0, 0b100000));
